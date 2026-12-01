@@ -4,9 +4,9 @@ import {
   Text,
   StyleSheet,
   Platform,
-  Image,
   TouchableOpacity,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Redirect } from 'expo-router';
 import { subscribeToLiveStatus } from '@/config/api';
 import { useAuth } from '@/config/auth';
@@ -662,7 +662,8 @@ export default function HomeScreen() {
             <Image
               source={require('@/assets/images/brand-logo.png')}
               style={styles.headerLogo}
-              resizeMode="contain"
+              contentFit="contain"
+              allowDownscaling={false}
             />
             <Text style={styles.topTitle}>{CHARGER_ID}</Text>
           </View>
@@ -673,7 +674,13 @@ export default function HomeScreen() {
         {/* Main Content */}
         <View style={styles.body}>
           <View style={styles.heroChargerContainer}>
-            <Image source={safeHeroImage} style={styles.heroChargerImage} resizeMode="contain" />
+            <Image
+              source={safeHeroImage}
+              style={styles.heroChargerImage}
+              contentFit="contain"
+              allowDownscaling={false}
+              transition={120}
+            />
           </View>
 
           <View style={styles.bottomDashboard}>

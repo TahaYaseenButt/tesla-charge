@@ -9,8 +9,8 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
-  Image,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useAuth } from '@/config/auth';
 import { UI } from '@/constants/theme';
@@ -116,7 +116,14 @@ export default function SetupScreen() {
                     onPress={() => setSelectedModel(m.id)}
                     activeOpacity={0.7}
                   >
-                    <Image source={m.image} style={styles.modelImg} resizeMode="contain" />
+                    <View style={styles.modelImgWrap}>
+                      <Image
+                        source={m.image}
+                        style={styles.modelImg}
+                        contentFit="contain"
+                        allowDownscaling={false}
+                      />
+                    </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.modelTitle}>{m.name}</Text>
                       <Text style={styles.modelSub}>{m.gunsLabel}</Text>
@@ -246,9 +253,18 @@ const styles = StyleSheet.create({
     borderBottomWidth: UI.hairline,
     borderBottomColor: UI.border,
   },
+  modelImgWrap: {
+    width: 68,
+    height: 76,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modelImg: {
-    width: 64,
-    height: 72,
+    width: '100%',
+    height: '100%',
   },
   modelTitle: {
     fontSize: 16,
