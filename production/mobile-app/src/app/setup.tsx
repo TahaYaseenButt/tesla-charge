@@ -13,27 +13,28 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '@/config/auth';
+import { UI } from '@/constants/theme';
 
 export const AVAILABLE_MODELS = [
   {
     id: '30kW',
-    name: '30kW',
+    name: '30 kW',
     guns: 1,
-    gunsLabel: '1 Gun (Single)',
+    gunsLabel: '1 Gun',
     image: require('@/assets/images/models/charger_30kw.png'),
   },
   {
     id: '60kW',
-    name: '60kW',
+    name: '60 kW',
     guns: 2,
-    gunsLabel: '2 Guns (Dual)',
+    gunsLabel: '2 Guns',
     image: require('@/assets/images/models/charger_60kw.png'),
   },
   {
     id: '240kW',
-    name: '240kW',
+    name: '240 kW',
     guns: 2,
-    gunsLabel: '2 Guns (Dual)',
+    gunsLabel: '2 Guns',
     image: require('@/assets/images/models/charger_240kw.png'),
   },
 ];
@@ -46,10 +47,8 @@ export default function SetupScreen() {
     isConfigured,
   } = useAuth();
 
-  // Step 1: Model, Step 2: Identifier
   const [step, setStep] = useState<1 | 2>(1);
 
-  // Form State
   const [selectedModel, setSelectedModel] = useState<string>(
     initialModel === '30kW' || initialModel === 'EVX_30KW'
       ? '30kW'
@@ -68,366 +67,274 @@ export default function SetupScreen() {
   );
   const [saving, setSaving] = useState<boolean>(false);
 
-  const handleStep1Next = () => {
-    setStep(2);
-  };
-
   const handleCompleteSetup = async () => {
-    const finalModel = selectedModel;
     const finalId = chargerId.trim().toLowerCase();
-
     if (!finalId) {
-      Alert.alert('Required', 'Please enter your charger identifier.');
+      Alert.alert('Required', 'Station ID');
       return;
     }
 
     setSaving(true);
-    await saveSetup(finalModel, finalId, null);
+    await saveSetup(selectedModel, finalId, null);
     setSaving(false);
-
     router.replace('/(tabs)');
   };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerTopRow}>
-          <View style={styles.stepBadge}>
-            <Text style={styles.stepBadgeText}>STEP {step} OF 2</Text>
+    <View style={styles.container}>
+      <View style={styles.topBar}>
+        <Text style={styles.topTitle}>{step === 1 ? 'Model' : 'Station ID'}</Text>
+        <View style={styles.topRight}>
+          <View style={styles.pill}>
+            <Text style={styles.pillText}>{step} / 2</Text>
           </View>
           {isConfigured && (
-            <TouchableOpacity onPress={() => router.replace('/(tabs)')} style={styles.cancelBtn}>
-              <Text style={styles.cancelBtnText}>&larr; Dashboard</Text>
+            <TouchableOpacity onPress={() => router.replace('/(tabs)')} style={styles.pill}>
+              <Text style={styles.pillText}>Close</Text>
             </TouchableOpacity>
           )}
         </View>
-        <Text style={styles.title}>
-          {step === 1 ? 'SELECT CHARGER MODEL' : 'CHARGER IDENTIFIER'}
-        </Text>
-        <Text style={styles.subtitle}>
-          {step === 1
-            ? 'Choose the hardware model for this station'
-            : 'Choose the identifier for this charger'}
-        </Text>
       </View>
 
-      {/* STEP 1: SELECT CHARGER MODEL */}
-      {step === 1 && (
-        <View style={styles.stepSection}>
-          <View style={styles.modelList}>
-            {AVAILABLE_MODELS.map((m) => {
-              const isSelected = selectedModel === m.id;
-              return (
-                <TouchableOpacity
-                  key={m.id}
-                  style={[styles.modelCard, isSelected && styles.modelCardSelected]}
-                  onPress={() => setSelectedModel(m.id)}
-                  activeOpacity={0.85}
-                >
-                  <View style={styles.modelImgContainer}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {step === 1 ? (
+          <View style={styles.stepSection}>
+            <View style={styles.listGroup}>
+              {AVAILABLE_MODELS.map((m, idx) => {
+                const isSelected = selectedModel === m.id;
+                return (
+                  <TouchableOpacity
+                    key={m.id}
+                    style={[
+                      styles.modelRow,
+                      idx < AVAILABLE_MODELS.length - 1 && styles.rowDivider,
+                    ]}
+                    onPress={() => setSelectedModel(m.id)}
+                    activeOpacity={0.7}
+                  >
                     <Image source={m.image} style={styles.modelImg} resizeMode="contain" />
-                  </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.modelTitle}>{m.name}</Text>
+                      <Text style={styles.modelSub}>{m.gunsLabel}</Text>
+                    </View>
+                    <View style={[styles.radio, isSelected && styles.radioActive]}>
+                      {isSelected && <View style={styles.radioInner} />}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.modelTitle, isSelected && styles.modelTitleSelected]}>
-                      {m.name}
-                    </Text>
-                    <Text style={[styles.modelSubtitle, isSelected && styles.modelSubtitleSelected]}>
-                      {m.gunsLabel} • DC Fast Charger
-                    </Text>
-                  </View>
-
-                  <View style={[styles.radioDot, isSelected && styles.radioDotActive]} />
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {/* Next Button */}
-          <TouchableOpacity style={styles.primaryButton} onPress={handleStep1Next}>
-            <Text style={styles.primaryButtonText}>NEXT &rarr;</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* STEP 2: CHARGER IDENTIFIER */}
-      {step === 2 && (
-        <View style={styles.stepSection}>
-          {/* Selected Model Summary */}
-          <View style={styles.summaryPillRow}>
-            <Text style={styles.summaryPillLabel}>SELECTED MODEL:</Text>
-            <TouchableOpacity onPress={() => setStep(1)} style={styles.changeModelBtn}>
-              <Text style={styles.summaryPillValue}>{selectedModel}</Text>
-              <Text style={styles.changeText}>(Change)</Text>
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() => setStep(2)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.primaryBtnText}>Next</Text>
             </TouchableOpacity>
           </View>
-
-          {/* Charger Identifier Input Card */}
-          <View style={styles.card}>
-            <Text style={styles.cardLabel}>CHARGER IDENTIFIER</Text>
-            <Text style={styles.cardHelp}>
-              Enter the station identifier matching your charger
-            </Text>
+        ) : (
+          <View style={styles.stepSection}>
+            <TouchableOpacity
+              onPress={() => setStep(1)}
+              style={styles.selectedModelBar}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.selectedModelLabel}>Model</Text>
+              <Text style={styles.selectedModelValue}>{selectedModel}</Text>
+            </TouchableOpacity>
 
             <TextInput
               style={styles.input}
-              placeholder="e.g. charger1, station2"
-              placeholderTextColor="#94A3B8"
+              placeholder="Station ID"
+              placeholderTextColor={UI.muted}
               autoCapitalize="none"
               autoCorrect={false}
               value={chargerId}
               onChangeText={setChargerId}
+              autoFocus
             />
+
+            <View style={styles.actionsRow}>
+              <TouchableOpacity
+                style={styles.secondaryBtn}
+                onPress={() => setStep(1)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.secondaryBtnText}>Back</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.primaryBtn, { flex: 2 }]}
+                onPress={handleCompleteSetup}
+                disabled={saving}
+                activeOpacity={0.8}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.primaryBtnText}>Done</Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
-
-          {/* Action Buttons */}
-          <View style={styles.actionsRow}>
-            <TouchableOpacity style={styles.backButton} onPress={() => setStep(1)}>
-              <Text style={styles.backButtonText}>&larr; Back</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.primaryButton, { flex: 2 }]}
-              onPress={handleCompleteSetup}
-              disabled={saving}
-            >
-              {saving ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.primaryButtonText}>SAVE & LAUNCH APP &rarr;</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      <View style={{ height: 40 }} />
-    </ScrollView>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: UI.bg,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: Platform.OS === 'ios' ? 54 : 32,
+    paddingBottom: 12,
+    borderBottomWidth: UI.hairline,
+    borderBottomColor: UI.border,
+  },
+  topTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: UI.text,
+    letterSpacing: -0.4,
+  },
+  topRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pill: {
+    backgroundColor: UI.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: UI.pill,
+  },
+  pillText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: UI.text,
   },
   content: {
-    paddingHorizontal: 22,
-    paddingTop: Platform.OS === 'ios' ? 60 : 36,
-    paddingBottom: 40,
-  },
-  header: {
-    marginBottom: 20,
-  },
-  headerTopRow: {
-    width: '100%',
-    alignSelf: 'stretch',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  cancelBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-  cancelBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0284C7',
-  },
-  stepBadge: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  stepBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.5,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: 0.5,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 4,
-    fontWeight: '500',
+    padding: 16,
   },
   stepSection: {
     gap: 16,
   },
-  modelList: {
-    gap: 12,
+  listGroup: {
+    backgroundColor: UI.surface,
+    borderRadius: UI.radius,
+    overflow: 'hidden',
   },
-  modelCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+  modelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    padding: 14,
+    gap: 14,
   },
-  modelCardSelected: {
-    borderColor: '#0284C7',
-    backgroundColor: '#F0F9FF',
-    shadowColor: '#0284C7',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 2,
+  rowDivider: {
+    borderBottomWidth: UI.hairline,
+    borderBottomColor: UI.border,
   },
-  modelImgContainer: {
-    width: 80,
-    height: 90,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    padding: 4,
+  modelImg: {
+    width: 64,
+    height: 72,
+  },
+  modelTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: UI.text,
+  },
+  modelSub: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: UI.subtext,
+    marginTop: 2,
+  },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: '#C7C7CC',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modelImg: {
-    width: '100%',
-    height: '100%',
+  radioActive: {
+    borderColor: UI.blue,
+    backgroundColor: UI.blue,
   },
-  modelTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
+  radioInner: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: UI.bg,
   },
-  modelTitleSelected: {
-    color: '#0369A1',
-  },
-  modelSubtitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#64748B',
-    marginTop: 3,
-  },
-  modelSubtitleSelected: {
-    color: '#0284C7',
-  },
-  radioDot: {
-    width: 20,
-    height: 20,
+  selectedModelBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: UI.surface,
+    paddingHorizontal: 16,
+    height: 46,
     borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#FFFFFF',
   },
-  radioDotActive: {
-    borderColor: '#0284C7',
-    backgroundColor: '#0284C7',
+  selectedModelLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: UI.subtext,
   },
-  summaryPillRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  summaryPillLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#64748B',
-    marginRight: 6,
-  },
-  summaryPillValue: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  changeModelBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  changeText: {
-    fontSize: 11,
-    color: '#0284C7',
+  selectedModelValue: {
+    fontSize: 14,
     fontWeight: '700',
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-  },
-  cardLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.5,
-  },
-  cardHelp: {
-    fontSize: 12,
-    color: '#94A3B8',
-    marginTop: 2,
+    color: UI.blue,
   },
   input: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: '#0F172A',
-    fontWeight: '700',
-    marginTop: 10,
+    backgroundColor: UI.surface,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    height: 48,
+    fontSize: 15,
+    fontWeight: '600',
+    color: UI.text,
   },
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 8,
   },
-  backButton: {
+  secondaryBtn: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingVertical: 14,
-    borderRadius: 14,
+    backgroundColor: UI.surface,
+    height: 46,
+    borderRadius: 10,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  backButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#475569',
+  secondaryBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: UI.text,
   },
-  primaryButton: {
-    backgroundColor: '#0F172A',
-    paddingVertical: 16,
-    borderRadius: 14,
+  primaryBtn: {
+    backgroundColor: UI.blue,
+    height: 46,
+    borderRadius: 10,
     alignItems: 'center',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
+    justifyContent: 'center',
   },
-  primaryButtonText: {
+  primaryBtnText: {
     color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.5,
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   useWindowDimensions,
-  Platform,
   NativeSyntheticEvent,
   NativeScrollEvent,
 } from 'react-native';
@@ -15,6 +14,7 @@ import { SymbolView } from 'expo-symbols';
 import { usePathname } from 'expo-router';
 import { useAuth } from '@/config/auth';
 import { useChargerLive } from '@/hooks/useChargerLive';
+import { UI } from '@/constants/theme';
 
 import HomeScreen from '@/app/(tabs)/index';
 import ControlScreen from '@/app/(tabs)/control';
@@ -28,8 +28,9 @@ interface TabItemConfig {
   key: TabKey;
   label: string;
   sf: string;
+  sfOutline: string;
   md: any;
-  emoji: string;
+  glyph: string;
 }
 
 const ALL_TABS: Record<TabKey, TabItemConfig> = {
@@ -37,36 +38,41 @@ const ALL_TABS: Record<TabKey, TabItemConfig> = {
     key: 'index',
     label: 'Home',
     sf: 'house.fill',
+    sfOutline: 'house',
     md: 'home',
-    emoji: '🏠',
+    glyph: '⌂',
   },
   control: {
     key: 'control',
     label: 'Control',
-    sf: 'bolt.car.fill',
+    sf: 'bolt.fill',
+    sfOutline: 'bolt',
     md: 'electric_bolt',
-    emoji: '⚡',
+    glyph: '⚡',
   },
   history: {
     key: 'history',
     label: 'History',
     sf: 'clock.fill',
+    sfOutline: 'clock',
     md: 'history',
-    emoji: '🕒',
+    glyph: '◷',
   },
   revenue: {
     key: 'revenue',
-    label: 'Revenue',
+    label: 'Stats',
     sf: 'chart.bar.fill',
+    sfOutline: 'chart.bar',
     md: 'bar_chart',
-    emoji: '📊',
+    glyph: '▮',
   },
   settings: {
     key: 'settings',
     label: 'Settings',
-    sf: 'gearshape.fill',
+    sf: 'person.crop.circle.fill',
+    sfOutline: 'person.crop.circle',
     md: 'settings',
-    emoji: '⚙️',
+    glyph: '⚙',
   },
 };
 
@@ -82,7 +88,6 @@ export default function AppTabs() {
   const pagerRef = useRef<React.ElementRef<typeof ScrollView>>(null);
   const isProgrammaticScrollRef = useRef(false);
 
-  // Active tabs list: dynamically includes 'control' only when a gun is connected/charging
   const visibleTabs = useMemo(() => {
     const list: TabItemConfig[] = [ALL_TABS.index];
     if (hasAnyGunConnected) {
@@ -94,7 +99,6 @@ export default function AppTabs() {
     return list;
   }, [hasAnyGunConnected]);
 
-  // Handle dynamic gun connection changes without jumping away from the current screen
   useEffect(() => {
     const currentKey = activeTabKeyRef.current;
     const newIdx = visibleTabs.findIndex((t) => t.key === currentKey);
@@ -102,14 +106,12 @@ export default function AppTabs() {
       setActiveIndex(newIdx);
       pagerRef.current?.scrollTo({ x: newIdx * screenWidth, animated: false });
     } else if (newIdx === -1) {
-      // If the tab was closed (e.g. control disconnected), fall back to Home
       setActiveIndex(0);
       activeTabKeyRef.current = 'index';
       pagerRef.current?.scrollTo({ x: 0, animated: false });
     }
   }, [visibleTabs, screenWidth]);
 
-  // Handle external pathname changes (e.g. deep links or router.push('/(tabs)'))
   useEffect(() => {
     if (!pathname) return;
     const clean = pathname.replace(/^\/\(tabs\)/, '').replace(/^\//, '');
@@ -126,7 +128,6 @@ export default function AppTabs() {
     }
   }, [pathname, visibleTabs, screenWidth]);
 
-  // Continuous real-time scroll tracking: updates active tab smoothly during gestures
   const handleScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       if (isProgrammaticScrollRef.current) return;
@@ -167,9 +168,10 @@ export default function AppTabs() {
     [activeIndex, visibleTabs, screenWidth]
   );
 
+  const bottomPad = Math.max(insets.bottom, 8);
+
   return (
     <View style={styles.rootContainer}>
-      {/* 1:1 Real-time Horizontal ViewPager */}
       <ScrollView
         ref={pagerRef}
         horizontal
@@ -196,48 +198,41 @@ export default function AppTabs() {
         ))}
       </ScrollView>
 
-      {/* Modern High-End Bottom Navigation Bar */}
+      {/* Instagram-style Minimalist Bottom Bar */}
       <View
         style={[
           styles.bottomTabBar,
           {
-            paddingBottom: Math.max(insets.bottom, 8),
-            height: 56 + Math.max(insets.bottom, 8),
+            paddingBottom: bottomPad,
+            height: 48 + bottomPad,
           },
         ]}
       >
         {visibleTabs.map((tab, idx) => {
           const isActive = idx === activeIndex;
-          const tintColor = isActive ? '#0284C7' : '#64748B';
+          const tintColor = isActive ? UI.text : UI.subtext;
 
           return (
             <TouchableOpacity
               key={tab.key}
               onPress={() => handleTabPress(idx)}
-              activeOpacity={0.7}
+              activeOpacity={0.6}
               style={styles.tabBtn}
             >
-              <View style={[styles.tabIconWrapper, isActive && styles.tabIconWrapperActive]}>
-                <SymbolView
-                  name={{
-                    ios: tab.sf as any,
-                    android: tab.md as any,
-                  }}
-                  tintColor={tintColor}
-                  size={22}
-                  fallback={<Text style={{ fontSize: 18 }}>{tab.emoji}</Text>}
-                />
-              </View>
-              <Text
-                style={[
-                  styles.tabLabel,
-                  { color: tintColor },
-                  isActive && styles.tabLabelActive,
-                ]}
-                numberOfLines={1}
-              >
-                {tab.label}
-              </Text>
+              <SymbolView
+                name={{
+                  ios: (isActive ? tab.sf : tab.sfOutline) as any,
+                  android: tab.md as any,
+                }}
+                tintColor={tintColor}
+                size={23}
+                fallback={
+                  <Text style={{ fontSize: 18, color: tintColor, fontWeight: isActive ? '700' : '400' }}>
+                    {tab.glyph}
+                  </Text>
+                }
+              />
+              <View style={[styles.activeDot, !isActive && { opacity: 0 }]} />
             </TouchableOpacity>
           );
         })}
@@ -249,7 +244,7 @@ export default function AppTabs() {
 const styles = StyleSheet.create({
   rootContainer: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: UI.bg,
   },
   pager: {
     flex: 1,
@@ -262,46 +257,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    backgroundColor: '#FFFFFF',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E2E8F0',
-    paddingHorizontal: 8,
-    paddingTop: 4,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: -3 },
-        shadowOpacity: 0.05,
-        shadowRadius: 6,
-      },
-      android: {
-        elevation: 8,
-      },
-    }),
+    backgroundColor: UI.bg,
+    borderTopWidth: UI.hairline,
+    borderTopColor: UI.border,
+    paddingTop: 6,
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 2,
+    gap: 4,
   },
-  tabIconWrapper: {
-    width: 42,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-  },
-  tabIconWrapperActive: {
-    backgroundColor: '#F0F9FF',
-  },
-  tabLabel: {
-    fontSize: 10.5,
-    fontWeight: '500',
-    marginTop: 2,
-    letterSpacing: -0.2,
-  },
-  tabLabelActive: {
-    fontWeight: '700',
+  activeDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: UI.text,
   },
 });

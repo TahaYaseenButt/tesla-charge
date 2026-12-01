@@ -16,7 +16,16 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.teslacharge.app",
-      "supportsTablet": true
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NFCReaderUsageDescription": "Tesla Charge uses NFC to scan and pair RFID charging cards with your EV charging station.",
+        "NSLocationWhenInUseUsageDescription": "Tesla Charge needs your location to register and display the charging station position in the admin dashboard.",
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
+      }
     },
     "android": {
       "package": "com.teslacharge.app",
@@ -62,7 +71,12 @@
           "locationWhenInUsePermission": "Tesla Charge needs your location to register and display the charging station position in the admin dashboard."
         }
       ],
-      "react-native-nfc-manager",
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "Tesla Charge uses NFC to scan and pair RFID charging cards with your EV charging station."
+        }
+      ],
       "expo-image",
       "expo-web-browser",
       [

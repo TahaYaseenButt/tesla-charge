@@ -3,478 +3,283 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tesla Charge | Superadmin Fleet Console</title>
-  <!-- Tailwind CSS & Google Fonts -->
+  <title>Tesla Charge</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          },
-          colors: {
-            tesla: {
-              blue: '#0284C7',
-              sky: '#0EA5E9',
-              slate: '#0F172A',
-              card: '#FFFFFF',
-              canvas: '#F8FAFC',
-              border: '#E2E8F0',
-              emerald: '#10B981',
-              amber: '#F59E0B',
-              rose: '#EF4444',
-            }
-          }
-        }
-      }
-    };
-  </script>
   <style>
     body {
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-      background-color: #F8FAFC;
-      color: #0F172A;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #FFFFFF;
+      color: #111111;
       -webkit-font-smoothing: antialiased;
     }
-    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .tabular { font-variant-numeric: tabular-nums; }
     .station-card {
       background: #FFFFFF;
-      border: 1.5px solid #E2E8F0;
-      border-radius: 18px;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+      border: 1px solid #EBEBEB;
+      border-radius: 16px;
+      transition: border-color 0.15s ease;
     }
     .station-card:hover {
-      border-color: #0284C7;
-      transform: translateY(-2px);
-      box-shadow: 0 12px 28px -8px rgba(2, 132, 199, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+      border-color: #111111;
     }
-    .gun-subcard {
-      background: #F8FAFC;
-      border: 1.5px solid #E2E8F0;
-      border-radius: 14px;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-    }
-    /* Scrollbars */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #F1F5F9; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #DBDBDB; border-radius: 4px; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#F8FAFC]">
+<body class="min-h-screen flex flex-col bg-white text-[#111111]">
 
-  <!-- Top Navigation Header (Exact Mobile App Theme) -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-      
-      <!-- Brand & Title -->
-      <div class="flex items-center gap-3">
-        <img src="/assets/images/brand-logo.png" alt="Tesla Charge Logo" class="w-8 h-8 object-contain" onerror="this.src='/assets/images/icon.png'" />
-        <div>
-          <div class="flex items-center gap-2.5">
-            <h1 class="text-lg font-black tracking-wider text-slate-900 uppercase">TESLA CHARGE</h1>
-            <span class="text-[10px] uppercase font-extrabold tracking-wider px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
-              SUPERADMIN CONSOLE
-            </span>
-            <span class="hidden md:inline-flex items-center gap-1.5 text-[10px] uppercase font-extrabold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span id="hdr-fleet-pulse">FLEET ACTIVE</span>
-            </span>
-          </div>
-          <p class="text-xs text-slate-500 font-medium">OCPP 1.6-J Central Management &bull; Asia/Karachi (PKT UTC+5)</p>
-        </div>
-      </div>
-
-      <!-- Action Buttons (Identical to Mobile App) -->
+  <!-- Minimalist Top Navigation -->
+  <header class="bg-white border-b border-[#EBEBEB] sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
       <div class="flex items-center gap-2.5">
-        <!-- Simulator Button -->
-        <button onclick="openSimulatorModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-bold text-slate-800 transition active:scale-95">
-          <span>🧪 Test UI</span>
-        </button>
-
-        <!-- O&M Hardware Control Link -->
-        <a href="/om" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-xs font-bold text-sky-800 transition active:scale-95">
-          <span>🛠️ O&amp;M Control</span>
-        </a>
-
-        <!-- Diagnostics Node Link -->
-        <a href="/monitor" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-bold text-slate-800 transition active:scale-95">
-          <span>🖥️ Server Diagnostics</span>
-        </a>
-
-        <!-- Live Sync Pill -->
-        <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono">
-          <span class="text-slate-400">SYNC:</span>
-          <span id="hdr-sync" class="text-emerald-600 font-bold">2s LIVE</span>
-        </div>
-
-        <!-- Refresh Button -->
-        <button onclick="fetchChargers(true)" id="btn-refresh" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95">
-          <span id="refresh-icon">🔄</span>
-          <span>Refresh</span>
-        </button>
+        <img src="/assets/images/brand-logo.png" alt="Logo" class="w-6 h-6 object-contain" onerror="this.src='/assets/images/icon.png'" />
+        <span class="text-[19px] font-bold tracking-tight">Tesla Charge</span>
+        <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F5F5F5] text-[#111111]">
+          <span class="h-1.5 w-1.5 rounded-full bg-[#10B981]"></span>
+          <span id="hdr-fleet-pulse">0 / 0</span>
+        </span>
       </div>
 
+      <div class="flex items-center gap-2">
+        <button onclick="openSimulatorModal()" class="px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
+          Preview
+        </button>
+        <a href="/om" class="px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
+          O&amp;M
+        </a>
+        <a href="/diagnostics" class="hidden sm:inline-block px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
+          Logs
+        </a>
+        <a href="/monitor" class="hidden sm:inline-block px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
+          Monitor
+        </a>
+        <button onclick="fetchChargers(true)" id="btn-refresh" class="px-3.5 py-1.5 rounded-full bg-[#111111] hover:opacity-85 text-white text-xs font-semibold transition">
+          <span id="refresh-icon">Refresh</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- Main Viewport -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full flex-1 flex flex-col gap-6">
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 w-full flex-1 flex flex-col gap-6">
 
-    <!-- KPI Metrics Row (4 Clean Modern Cards) -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      
-      <!-- Online Stations -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-        <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 flex items-center justify-between">
-          <span>Active Stations</span>
-          <span class="text-emerald-500 font-black">●</span>
-        </div>
-        <div class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight" id="stat-active-stations">
-          1 / 8
-        </div>
-        <div class="text-[12px] font-semibold text-emerald-600 mt-1 flex items-center gap-1">
-          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-          <span id="stat-active-sub">charger1 Connected</span>
-        </div>
+    <!-- Minimalist KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-[#F5F5F5] rounded-xl p-4">
+        <div class="text-xs font-medium text-[#737373]">Online</div>
+        <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-active-stations">0 / 0</div>
       </div>
 
-      <!-- Fleet Capacity -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-        <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 flex items-center justify-between">
-          <span>Fleet Capacity</span>
-          <span class="text-sky-500">⚡</span>
-        </div>
-        <div class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-mono" id="stat-total-capacity">
-          450 kW
-        </div>
-        <div class="text-[12px] font-medium text-slate-500 mt-1">
-          240kW, 60kW & 30kW DC Fast
-        </div>
+      <div class="bg-[#F5F5F5] rounded-xl p-4">
+        <div class="text-xs font-medium text-[#737373]">Capacity</div>
+        <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-capacity">450 kW</div>
       </div>
 
-      <!-- Delivered Energy -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-        <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 flex items-center justify-between">
-          <span>Delivered Energy</span>
-          <span class="text-indigo-500">🔋</span>
-        </div>
-        <div class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight font-mono" id="stat-total-energy">
-          819.1 kWh
-        </div>
-        <div class="text-[12px] font-medium text-slate-500 mt-1" id="stat-sessions-sub">
-          48 Lifetime Sessions
-        </div>
+      <div class="bg-[#F5F5F5] rounded-xl p-4">
+        <div class="text-xs font-medium text-[#737373]">Energy</div>
+        <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-energy">0.0 kWh</div>
       </div>
 
-      <!-- Network Revenue -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
-        <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 flex items-center justify-between">
-          <span>Network Revenue</span>
-          <span class="text-sky-600">💰</span>
-        </div>
-        <div class="text-2xl sm:text-3xl font-black text-sky-600 tracking-tight font-mono" id="stat-total-revenue">
-          102,383 PKR
-        </div>
-        <div class="text-[12px] font-medium text-slate-500 mt-1">
-          Settled via Station Tariffs
-        </div>
+      <div class="bg-[#F5F5F5] rounded-xl p-4">
+        <div class="text-xs font-medium text-[#737373]">Revenue</div>
+        <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-revenue">0 PKR</div>
       </div>
-
     </section>
 
-    <!-- Toolbar: Filter Pills & Search Bar -->
-    <section class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-3 shadow-sm">
-      
-      <!-- Pill Buttons (Exact Mobile App Theme) -->
-      <div class="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0 scrollbar-none" id="filter-pills-bar">
-        <button onclick="setFilter('all')" id="filter-all" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition bg-slate-900 text-white shadow-sm">
-          All Stations (<span id="cnt-all">8</span>)
+    <!-- Filter Pills & Search -->
+    <section class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" id="filter-pills-bar">
+        <button onclick="setFilter('all')" id="filter-all" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#111111] text-white">
+          All (<span id="cnt-all">0</span>)
         </button>
-        <button onclick="setFilter('online')" id="filter-online" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
-          Online Only (<span id="cnt-online">1</span>)
+        <button onclick="setFilter('online')" id="filter-online" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+          Online (<span id="cnt-online">0</span>)
         </button>
-        <button onclick="setFilter('offline')" id="filter-offline" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
-          Offline (<span id="cnt-offline">7</span>)
+        <button onclick="setFilter('offline')" id="filter-offline" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+          Offline (<span id="cnt-offline">0</span>)
         </button>
-        <button onclick="setFilter('240kw')" id="filter-240kw" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
-          240kW Superchargers
+        <button onclick="setFilter('240kw')" id="filter-240kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+          240 kW
         </button>
-        <button onclick="setFilter('60kw')" id="filter-60kw" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
-          60kW Fast
+        <button onclick="setFilter('60kw')" id="filter-60kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+          60 kW
         </button>
-        <button onclick="setFilter('30kw')" id="filter-30kw" class="filter-btn px-4 py-1.5 rounded-full text-xs font-bold transition bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
-          30kW Compact
+        <button onclick="setFilter('30kw')" id="filter-30kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+          30 kW
         </button>
       </div>
 
-      <!-- Search Input -->
-      <div class="relative min-w-[240px]">
+      <div class="min-w-[220px]">
         <input
           type="text"
           id="search-input"
           oninput="handleSearch(this.value)"
-          placeholder="Search by ID, model, location..."
-          class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:bg-white transition"
+          placeholder="Search"
+          class="w-full bg-[#F5F5F5] rounded-lg px-3.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
         />
-        <span class="absolute right-3 top-2 text-xs text-slate-400 pointer-events-none">🔍</span>
       </div>
-
     </section>
 
     <!-- Stations Grid -->
-    <section id="chargers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      <!-- Dynamically Rendered Station Cards -->
+    <section id="chargers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-10">
     </section>
 
   </main>
 
-  <!-- Superadmin Station Management Drawer / Modal -->
-  <div id="station-modal" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-      
-      <!-- Modal Header -->
-      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
-        <div class="flex items-center gap-3">
-          <img id="modal-brand-logo" src="/assets/images/brand-logo.png" class="w-7 h-7 object-contain" />
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 id="modal-title" class="text-lg font-black text-slate-900 uppercase">CHARGER1</h2>
-              <span id="modal-status-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase">ONLINE</span>
-            </div>
-            <p id="modal-subtitle" class="text-xs text-slate-500 font-medium">240kW DC Supercharger &bull; Central Station</p>
-          </div>
+  <!-- Station Modal -->
+  <div id="station-modal" class="fixed inset-0 z-50 bg-black/40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-[#EBEBEB]">
+      <div class="px-5 py-4 border-b border-[#EBEBEB] flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <h2 id="modal-title" class="text-base font-bold">charger1</h2>
+          <span id="modal-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F5F5F5]">Online</span>
         </div>
-        <button onclick="closeStationModal()" class="w-8 h-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-900 text-sm font-bold transition">
+        <button onclick="closeStationModal()" class="w-8 h-8 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] flex items-center justify-center text-xs font-bold">
           ✕
         </button>
       </div>
 
-      <!-- Modal Tabs Bar -->
-      <div class="px-6 border-b border-slate-200 flex gap-4 bg-white">
-        <button onclick="setModalTab('controls')" id="tab-btn-controls" class="py-3 text-xs font-bold border-b-2 border-sky-600 text-sky-600 transition">
-          ⚡ Superadmin Controls
+      <div class="px-5 border-b border-[#EBEBEB] flex gap-5">
+        <button onclick="setModalTab('controls')" id="tab-btn-controls" class="py-3 text-xs font-bold border-b-2 border-[#111111] text-[#111111]">
+          Control
         </button>
-        <button onclick="setModalTab('telemetry')" id="tab-btn-telemetry" class="py-3 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
-          📊 Live Telemetry
+        <button onclick="setModalTab('telemetry')" id="tab-btn-telemetry" class="py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373]">
+          Telemetry
         </button>
-        <button onclick="setModalTab('history')" id="tab-btn-history" class="py-3 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
-          📜 Session History (<span id="modal-history-count">0</span>)
+        <button onclick="setModalTab('history')" id="tab-btn-history" class="py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373]">
+          History (<span id="modal-history-count">0</span>)
         </button>
       </div>
 
-      <!-- Modal Body (Scrollable) -->
-      <div class="p-6 overflow-y-auto flex-1 bg-[#F8FAFC]">
-
-        <!-- Tab 1: Superadmin Controls & Tariff -->
-        <div id="tab-controls" class="space-y-6">
-          
-          <!-- Tariff Rate Manager -->
-          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-            <h3 class="text-sm font-black text-slate-900 uppercase tracking-wide mb-1">Station Tariff Configuration</h3>
-            <p class="text-xs text-slate-500 mb-4">Set the billing rate applied for all charging sessions initiated on this station.</p>
-            
-            <div class="flex flex-wrap items-center gap-3">
-              <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 w-48">
-                <span class="text-xs font-bold text-slate-400">PKR</span>
-                <input type="number" id="input-tariff-rate" class="w-full bg-transparent text-sm font-black text-slate-900 focus:outline-none" placeholder="125" />
-                <span class="text-[11px] font-semibold text-slate-500">/ kWh</span>
-              </div>
-              <button onclick="saveTariffRate()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-sm active:scale-95">
-                💾 Save Tariff
+      <div class="p-5 overflow-y-auto flex-1 space-y-5">
+        <!-- Control Tab -->
+        <div id="tab-controls" class="space-y-4">
+          <div class="bg-[#F5F5F5] rounded-xl p-4 flex items-center justify-between gap-3">
+            <span class="text-sm font-semibold">Tariff</span>
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-[#737373]">PKR</span>
+              <input type="number" id="input-tariff-rate" class="w-20 bg-white rounded-lg px-2.5 py-1.5 text-sm font-semibold text-center focus:outline-none" placeholder="125" />
+              <button onclick="saveTariffRate()" class="px-3.5 py-1.5 rounded-lg bg-[#0095F6] text-white text-xs font-semibold">
+                Save
               </button>
-              <span id="tariff-status-msg" class="text-xs font-bold text-emerald-600 hidden"></span>
+              <span id="tariff-status-msg" class="text-xs font-semibold text-[#10B981] hidden"></span>
             </div>
           </div>
 
-          <!-- Remote Hardware Actions -->
-          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-            <h3 class="text-sm font-black text-slate-900 uppercase tracking-wide mb-1">OCPP 1.6-J Remote Dispatch</h3>
-            <p class="text-xs text-slate-500 mb-4">Direct commands sent through persistent WebSocket channel to the physical charger.</p>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-              <!-- Gun Selector -->
-              <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Target Connector (Gun)</label>
-                <select id="modal-gun-select" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none">
-                  <option value="1">Gun A (Connector 1)</option>
-                  <option value="2">Gun B (Connector 2)</option>
-                </select>
-              </div>
-
-              <!-- IdTag / User Identifier -->
-              <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase mb-1.5">Authorization Tag (RFID / Driver)</label>
-                <input type="text" id="modal-idtag-input" value="SUPERADMIN_DISPATCH" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none" />
-              </div>
+          <div class="bg-[#F5F5F5] rounded-xl p-4 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <select id="modal-gun-select" class="w-full bg-white rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none">
+                <option value="1">Gun A</option>
+                <option value="2">Gun B</option>
+              </select>
+              <input type="text" id="modal-idtag-input" value="ADMIN" placeholder="Tag" class="w-full bg-white rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none" />
             </div>
 
-            <!-- Action Buttons Grid -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <button onclick="dispatchRemoteAction('RemoteStartTransaction')" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5 active:scale-95">
-                <span>⚡ Start Charging</span>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <button onclick="dispatchRemoteAction('RemoteStartTransaction')" class="py-2.5 rounded-lg bg-[#0095F6] text-white text-xs font-semibold">
+                Start
               </button>
-              <button onclick="dispatchRemoteAction('RemoteStopTransaction')" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5 active:scale-95">
-                <span>🛑 Stop Charging</span>
+              <button onclick="dispatchRemoteAction('RemoteStopTransaction')" class="py-2.5 rounded-lg bg-[#EF4444] text-white text-xs font-semibold">
+                Stop
               </button>
-              <button onclick="dispatchRemoteAction('UnlockConnector')" class="px-4 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs font-bold transition flex items-center justify-center gap-1.5 active:scale-95">
-                <span>🔓 Unlock Latch</span>
+              <button onclick="dispatchRemoteAction('UnlockConnector')" class="py-2.5 rounded-lg bg-white text-[#111111] text-xs font-semibold">
+                Unlock
               </button>
-              <button onclick="dispatchRemoteAction('Reset')" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-bold transition flex items-center justify-center gap-1.5 active:scale-95">
-                <span>🔄 Soft Reboot</span>
+              <button onclick="dispatchRemoteAction('Reset')" class="py-2.5 rounded-lg bg-white text-[#111111] text-xs font-semibold">
+                Reboot
               </button>
             </div>
 
-            <!-- Action Status Message -->
-            <div id="modal-action-status" class="hidden mt-4 p-3 rounded-xl text-xs font-mono"></div>
+            <div id="modal-action-status" class="hidden p-2.5 rounded-lg text-xs"></div>
           </div>
-
         </div>
 
-        <!-- Tab 2: Live Telemetry Table -->
+        <!-- Telemetry Tab -->
         <div id="tab-telemetry" class="hidden space-y-4">
-          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-            <h3 class="text-sm font-black text-slate-900 uppercase tracking-wide mb-3">Real-Time Meter Values & Telemetry</h3>
-            
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Gun A Voltage</span>
-                <div class="text-lg font-black text-slate-900 font-mono mt-0.5" id="tele-v1">0 V</div>
-              </div>
-              <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Gun A Current</span>
-                <div class="text-lg font-black text-slate-900 font-mono mt-0.5" id="tele-i1">0.0 A</div>
-              </div>
-              <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Gun A Power</span>
-                <div class="text-lg font-black text-sky-600 font-mono mt-0.5" id="tele-p1">0.0 kW</div>
-              </div>
-              <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Gun A Energy</span>
-                <div class="text-lg font-black text-slate-900 font-mono mt-0.5" id="tele-e1">0.00 kWh</div>
-              </div>
-
-              <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Gun B Voltage</span>
-                <div class="text-lg font-black text-slate-900 font-mono mt-0.5" id="tele-v2">0 V</div>
-              </div>
-              <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Gun B Current</span>
-                <div class="text-lg font-black text-slate-900 font-mono mt-0.5" id="tele-i2">0.0 A</div>
-              </div>
-              <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Gun B Power</span>
-                <div class="text-lg font-black text-sky-600 font-mono mt-0.5" id="tele-p2">0.0 kW</div>
-              </div>
-              <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <span class="text-[10px] font-bold text-slate-500 uppercase">Gun B Energy</span>
-                <div class="text-lg font-black text-slate-900 font-mono mt-0.5" id="tele-e2">0.00 kWh</div>
-              </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="p-3 bg-[#F5F5F5] rounded-xl">
+              <span class="text-[11px] text-[#737373]">Gun A · V</span>
+              <div class="text-base font-bold tabular mt-0.5" id="tele-v1">0 V</div>
+            </div>
+            <div class="p-3 bg-[#F5F5F5] rounded-xl">
+              <span class="text-[11px] text-[#737373]">Gun A · A</span>
+              <div class="text-base font-bold tabular mt-0.5" id="tele-i1">0.0 A</div>
+            </div>
+            <div class="p-3 bg-[#F5F5F5] rounded-xl">
+              <span class="text-[11px] text-[#737373]">Gun A · kW</span>
+              <div class="text-base font-bold tabular mt-0.5" id="tele-p1">0.0 kW</div>
+            </div>
+            <div class="p-3 bg-[#F5F5F5] rounded-xl">
+              <span class="text-[11px] text-[#737373]">Gun A · kWh</span>
+              <div class="text-base font-bold tabular mt-0.5" id="tele-e1">0.00 kWh</div>
             </div>
 
-            <div class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div>
-                <span class="text-slate-400 font-medium">Last Heartbeat:</span>
-                <span id="tele-hb" class="font-bold text-slate-800 ml-1">--</span>
-              </div>
-              <div>
-                <span class="text-slate-400 font-medium">Active Tx ID:</span>
-                <span id="tele-tx" class="font-bold text-slate-800 ml-1">None</span>
-              </div>
-              <div>
-                <span class="text-slate-400 font-medium">WebSocket Status:</span>
-                <span id="tele-ws" class="font-bold text-emerald-600 ml-1">Connected</span>
-              </div>
+            <div class="p-3 bg-[#F5F5F5] rounded-xl">
+              <span class="text-[11px] text-[#737373]">Gun B · V</span>
+              <div class="text-base font-bold tabular mt-0.5" id="tele-v2">0 V</div>
             </div>
+            <div class="p-3 bg-[#F5F5F5] rounded-xl">
+              <span class="text-[11px] text-[#737373]">Gun B · A</span>
+              <div class="text-base font-bold tabular mt-0.5" id="tele-i2">0.0 A</div>
+            </div>
+            <div class="p-3 bg-[#F5F5F5] rounded-xl">
+              <span class="text-[11px] text-[#737373]">Gun B · kW</span>
+              <div class="text-base font-bold tabular mt-0.5" id="tele-p2">0.0 kW</div>
+            </div>
+            <div class="p-3 bg-[#F5F5F5] rounded-xl">
+              <span class="text-[11px] text-[#737373]">Gun B · kWh</span>
+              <div class="text-base font-bold tabular mt-0.5" id="tele-e2">0.00 kWh</div>
+            </div>
+          </div>
 
+          <div class="bg-[#F5F5F5] rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <div><span class="text-[#737373]">Heartbeat:</span> <span id="tele-hb" class="font-semibold ml-1">--</span></div>
+            <div><span class="text-[#737373]">Tx:</span> <span id="tele-tx" class="font-semibold ml-1">--</span></div>
+            <div><span class="text-[#737373]">Socket:</span> <span id="tele-ws" class="font-semibold ml-1">--</span></div>
           </div>
         </div>
 
-        <!-- Tab 3: Session History Table -->
+        <!-- History Tab -->
         <div id="tab-history" class="hidden">
-          <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+          <div class="border border-[#EBEBEB] rounded-xl overflow-hidden">
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                    <th class="p-3.5">Tx ID</th>
-                    <th class="p-3.5">Gun</th>
-                    <th class="p-3.5">Start Time</th>
-                    <th class="p-3.5">Energy (kWh)</th>
-                    <th class="p-3.5">Cost (PKR)</th>
-                    <th class="p-3.5">Stop Reason</th>
-                    <th class="p-3.5">Status</th>
+                  <tr class="bg-[#F5F5F5] border-b border-[#EBEBEB] text-[#737373] font-semibold">
+                    <th class="p-3">ID</th>
+                    <th class="p-3">Gun</th>
+                    <th class="p-3">Time</th>
+                    <th class="p-3">kWh</th>
+                    <th class="p-3">PKR</th>
+                    <th class="p-3">Reason</th>
                   </tr>
                 </thead>
-                <tbody id="modal-history-tbody" class="divide-y divide-slate-100 font-medium">
-                  <tr>
-                    <td colspan="7" class="p-6 text-center text-slate-400 font-mono">Loading history...</td>
-                  </tr>
+                <tbody id="modal-history-tbody" class="divide-y divide-[#EBEBEB]">
                 </tbody>
               </table>
             </div>
           </div>
         </div>
-
-      </div>
-
-      <!-- Modal Footer -->
-      <div class="px-6 py-3.5 border-t border-slate-200 bg-white flex justify-end">
-        <button onclick="closeStationModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
-          Close Window
-        </button>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- Test UI Simulator Modal (Desk Testing) -->
-  <div id="sim-modal" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-        <div class="flex items-center gap-2">
-          <span class="text-lg">🧪</span>
-          <h3 class="text-base font-black text-slate-900 uppercase">Test UI Simulator</h3>
-        </div>
-        <button onclick="closeSimulatorModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">✕</button>
-      </div>
-      <p class="text-xs text-slate-500 mb-4">
-        Preview live charging animations, high-speed telemetry, and faulted warning states directly in the web dashboard without physical cars.
-      </p>
-
-      <div class="space-y-2">
-        <button onclick="applySimPreset('both_charging')" class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-sky-500 hover:bg-sky-50/50 transition">
-          <div class="text-xs font-black text-slate-900">⚡ Both Guns Charging (High Speed)</div>
-          <div class="text-[11px] text-slate-500">Gun A: 120kW • Gun B: 85kW with real-time live tickers</div>
-        </button>
-        <button onclick="applySimPreset('gun_a_charging')" class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-sky-500 hover:bg-sky-50/50 transition">
-          <div class="text-xs font-black text-slate-900">⚡ Gun A Single Charging (240kW Max)</div>
-          <div class="text-[11px] text-slate-500">Gun A: 210kW • Gun B: Standby Available</div>
-        </button>
-        <button onclick="applySimPreset('vehicle_connected')" class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-sky-500 hover:bg-sky-50/50 transition">
-          <div class="text-xs font-black text-slate-900">🔌 Vehicle Plugged In (Preparing)</div>
-          <div class="text-[11px] text-slate-500">Ready to charge state • Waiting for driver start</div>
-        </button>
-        <button onclick="applySimPreset('reset_real')" class="w-full text-left p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">
-          <div class="text-xs font-black text-slate-700">🔄 Reset to Real Hardware Fleet Data</div>
-          <div class="text-[11px] text-slate-500">Restores genuine physical station telemetry from server</div>
-        </button>
       </div>
     </div>
   </div>
 
-  <!-- Footer -->
-  <footer class="border-t border-slate-200 bg-white py-4 px-6 text-center text-xs text-slate-400 font-medium mt-auto">
-    Tesla Charge Intelligent Infrastructure &bull; Central Superadmin Console &bull; Asia/Karachi Timezone
-  </footer>
+  <!-- Minimalist Preview Modal -->
+  <div id="sim-modal" class="fixed inset-0 z-50 bg-black/40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-xs p-5 border border-[#EBEBEB]">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-bold">Preview</h3>
+        <button onclick="closeSimulatorModal()" class="text-[#737373] text-xs font-bold">✕</button>
+      </div>
+      <div class="bg-[#F5F5F5] rounded-xl divide-y divide-[#EBEBEB] overflow-hidden text-xs font-semibold">
+        <button onclick="applySimPreset('reset_real')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Live</button>
+        <button onclick="applySimPreset('both_charging')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Dual Charging</button>
+        <button onclick="applySimPreset('gun_a_charging')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Single Charging</button>
+        <button onclick="applySimPreset('vehicle_connected')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Plugged</button>
+      </div>
+    </div>
+  </div>
 
-  <!-- Web Logic Script -->
   <script>
     let chargers = [];
     let currentFilter = 'all';
@@ -485,31 +290,23 @@
     let isSimulating = false;
     let simOverrides = null;
 
-    // Theme color dictionary matching React Native mobile app
-    const STATUS_THEMES = {
-      Charging: { color: '#0284C7', bg: '#E0F2FE', border: '#BAE6FD', label: 'Charging' },
-      Preparing: { color: '#D97706', bg: '#FEF3C7', border: '#FDE68A', label: 'Preparing' },
-      SuspendedEV: { color: '#D97706', bg: '#FEF3C7', border: '#FDE68A', label: 'Suspended' },
-      SuspendedEVSE: { color: '#D97706', bg: '#FEF3C7', border: '#FDE68A', label: 'Suspended' },
-      Finishing: { color: '#0284C7', bg: '#E0F2FE', border: '#BAE6FD', label: 'Finishing' },
-      Faulted: { color: '#DC2626', bg: '#FEE2E2', border: '#FECACA', label: 'Faulted' },
-      Unavailable: { color: '#475569', bg: '#F1F5F9', border: '#E2E8F0', label: 'Unavailable' },
-      Available: { color: '#059669', bg: '#ECFDF5', border: '#A7F3D0', label: 'Available' },
-      Offline: { color: '#64748B', bg: '#F1F5F9', border: '#E2E8F0', label: 'Offline' },
+    const STATUS_DOTS = {
+      Charging: { color: '#10B981', label: 'Charging' },
+      Preparing: { color: '#F59E0B', label: 'Plugged' },
+      SuspendedEV: { color: '#737373', label: 'Paused' },
+      SuspendedEVSE: { color: '#737373', label: 'Paused' },
+      Finishing: { color: '#0095F6', label: 'Done' },
+      Faulted: { color: '#EF4444', label: 'Fault' },
+      Unavailable: { color: '#A3A3A3', label: 'Offline' },
+      Available: { color: '#10B981', label: 'Ready' },
+      Offline: { color: '#A3A3A3', label: 'Offline' },
     };
 
     function getTheme(status) {
-      return STATUS_THEMES[status] || STATUS_THEMES.Available;
+      return STATUS_DOTS[status] || STATUS_DOTS.Available;
     }
 
-    // Fetch chargers & network summary
     async function fetchChargers(isManual = false) {
-      if (isManual) {
-        const icon = document.getElementById('refresh-icon');
-        icon.classList.add('animate-spin');
-        setTimeout(() => icon.classList.remove('animate-spin'), 600);
-      }
-
       if (isSimulating && simOverrides) {
         applySimData();
         return;
@@ -528,7 +325,6 @@
           if (net.success) {
             const energy = net.totalEnergyDeliveredKwh || 0;
             const revenue = net.totalRevenuePkr || 0;
-            const sessions = net.completedSessionsCount || 0;
 
             if (Array.isArray(net.connectedChargers)) {
               connectedSet = new Set(net.connectedChargers.map(ch => (ch.chargePointId || '').toLowerCase()));
@@ -536,26 +332,16 @@
 
             document.getElementById('stat-total-energy').textContent = `${energy.toFixed(1)} kWh`;
             document.getElementById('stat-total-revenue').textContent = `${Math.round(revenue).toLocaleString()} PKR`;
-            document.getElementById('stat-sessions-sub').textContent = `${sessions} Lifetime Sessions`;
-
-            const connectedStation = net.connectedChargers?.[0]?.chargePointId || 'charger1';
-            document.getElementById('stat-active-sub').textContent = `${connectedStation} Connected`;
           }
         }
 
         if (chargersRes.ok) {
           const data = await chargersRes.json();
           if (data.success && Array.isArray(data.chargers)) {
-            // Strictly enforce ground-truth physical connection status:
-            // Only stations actively connected in connectedChargers are marked Online.
             chargers = data.chargers.map(c => {
               if (connectedSet !== null) {
                 const isConn = connectedSet.has(c.id.toLowerCase());
-                return {
-                  ...c,
-                  isOnline: isConn,
-                  status: isConn ? 'Online' : 'Offline'
-                };
+                return { ...c, isOnline: isConn, status: isConn ? 'Online' : 'Offline' };
               }
               return c;
             });
@@ -567,7 +353,6 @@
           }
         }
 
-        // Keep modal fresh if open
         if (selectedCharger) {
           const fresh = chargers.find(c => c.id.toLowerCase() === selectedCharger.id.toLowerCase());
           if (fresh) {
@@ -576,21 +361,20 @@
           }
         }
       } catch (err) {
-        console.warn('Network sync error:', err);
+        console.warn('Sync error:', err);
       }
     }
 
-    // Filter selector
     function setFilter(filter) {
       currentFilter = filter;
       document.querySelectorAll('.filter-btn').forEach(btn => {
-        btn.classList.remove('bg-slate-900', 'text-white', 'shadow-sm');
-        btn.classList.add('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+        btn.classList.remove('bg-[#111111]', 'text-white');
+        btn.classList.add('bg-[#F5F5F5]', 'text-[#111111]');
       });
       const activeBtn = document.getElementById(`filter-${filter}`);
       if (activeBtn) {
-        activeBtn.classList.remove('bg-white', 'text-slate-700', 'border', 'border-slate-200');
-        activeBtn.classList.add('bg-slate-900', 'text-white', 'shadow-sm');
+        activeBtn.classList.remove('bg-[#F5F5F5]', 'text-[#111111]');
+        activeBtn.classList.add('bg-[#111111]', 'text-white');
       }
       renderChargersGrid();
     }
@@ -608,44 +392,29 @@
       document.getElementById('cnt-all').textContent = allCount;
       document.getElementById('cnt-online').textContent = onlineCount;
       document.getElementById('cnt-offline').textContent = offlineCount;
-
-      document.getElementById('hdr-fleet-pulse').textContent = `${onlineCount} ONLINE • ${offlineCount} OFFLINE`;
+      document.getElementById('hdr-fleet-pulse').textContent = `${onlineCount} / ${allCount}`;
     }
 
-    // Render Station Cards
     function renderChargersGrid() {
       const container = document.getElementById('chargers-grid');
       let filtered = chargers;
 
-      // Filter logic
-      if (currentFilter === 'online') {
-        filtered = filtered.filter(c => c.isOnline);
-      } else if (currentFilter === 'offline') {
-        filtered = filtered.filter(c => !c.isOnline);
-      } else if (currentFilter === '240kw') {
-        filtered = filtered.filter(c => c.powerRatingKw >= 200 || c.model.includes('240'));
-      } else if (currentFilter === '60kw') {
-        filtered = filtered.filter(c => (c.powerRatingKw >= 50 && c.powerRatingKw < 200) || c.model.includes('60'));
-      } else if (currentFilter === '30kw') {
-        filtered = filtered.filter(c => c.powerRatingKw <= 40 || c.model.includes('30'));
-      }
+      if (currentFilter === 'online') filtered = filtered.filter(c => c.isOnline);
+      else if (currentFilter === 'offline') filtered = filtered.filter(c => !c.isOnline);
+      else if (currentFilter === '240kw') filtered = filtered.filter(c => c.powerRatingKw >= 200 || c.model?.includes('240'));
+      else if (currentFilter === '60kw') filtered = filtered.filter(c => (c.powerRatingKw >= 50 && c.powerRatingKw < 200) || c.model?.includes('60'));
+      else if (currentFilter === '30kw') filtered = filtered.filter(c => c.powerRatingKw <= 40 || c.model?.includes('30'));
 
       if (searchQuery) {
-        filtered = filtered.filter(c => 
+        filtered = filtered.filter(c =>
           c.id.toLowerCase().includes(searchQuery) ||
           (c.name && c.name.toLowerCase().includes(searchQuery)) ||
-          (c.model && c.model.toLowerCase().includes(searchQuery)) ||
-          (c.location && c.location.toLowerCase().includes(searchQuery))
+          (c.model && c.model.toLowerCase().includes(searchQuery))
         );
       }
 
       if (filtered.length === 0) {
-        container.innerHTML = `
-          <div class="col-span-full py-16 text-center text-slate-400 font-medium bg-white rounded-2xl border border-slate-200 p-8">
-            <span class="text-3xl block mb-2">🔍</span>
-            No charging stations match the selected filter or search term.
-          </div>
-        `;
+        container.innerHTML = `<div class="col-span-full py-16 text-center text-sm text-[#A3A3A3]">None</div>`;
         return;
       }
 
@@ -665,10 +434,6 @@
         const power2 = Number(c2.powerKw || 0).toFixed(1);
         const energy1 = Number(c1.energyKwh || 0).toFixed(2);
         const energy2 = Number(c2.energyKwh || 0).toFixed(2);
-        const volt1 = Math.round(c1.voltage || 0);
-        const volt2 = Math.round(c2.voltage || 0);
-        const curr1 = Number(c1.current || 0).toFixed(1);
-        const curr2 = Number(c2.current || 0).toFixed(1);
         const soc1 = c1.soc;
         const soc2 = c2.soc;
 
@@ -676,197 +441,92 @@
         const isChargingB = isOnline && !is30kW && status2 === 'Charging';
         const totalLivePower = (Number(power1) + (is30kW ? 0 : Number(power2))).toFixed(1);
 
-        // Model graphic path
         let modelImg = '/assets/images/models/charger_240kw.png';
         if (is30kW) modelImg = '/assets/images/models/charger_30kw.png';
         else if (c.powerRatingKw <= 80 || c.model?.includes('60')) modelImg = '/assets/images/models/charger_60kw.png';
 
-        // Hero state text
-        let heroTitle = 'STANDBY';
-        let heroSubtitle = `READY TO CONNECT • ${c.tariffRate || 125} PKR/kWh`;
-        let heroColor = 'text-slate-900';
-
-        if (!isOnline) {
-          heroTitle = 'OFFLINE';
-          heroSubtitle = 'STATION STANDBY • DISCONNECTED';
-          heroColor = 'text-slate-400';
-        } else if (isChargingA && isChargingB) {
-          heroTitle = `${totalLivePower} kW`;
-          heroSubtitle = `BOTH GUNS ACTIVE • ${Math.round(totalLivePower * (c.tariffRate || 125))} PKR/hr`;
-          heroColor = 'text-sky-600';
-        } else if (isChargingA) {
-          heroTitle = `${power1} kW`;
-          heroSubtitle = `GUN A CHARGING • ${soc1 ? soc1 + '% SoC' : 'Active Delivery'}`;
-          heroColor = 'text-sky-600';
-        } else if (isChargingB) {
-          heroTitle = `${power2} kW`;
-          heroSubtitle = `GUN B CHARGING • ${soc2 ? soc2 + '% SoC' : 'Active Delivery'}`;
-          heroColor = 'text-sky-600';
-        }
+        let heroTitle = isOnline ? 'Ready' : 'Offline';
+        if (isChargingA || isChargingB) heroTitle = `${totalLivePower} kW`;
 
         return `
           <div class="station-card p-5 flex flex-col justify-between" id="card-${c.id}">
-            
-            <!-- Station Card Header -->
             <div>
-              <div class="flex items-start justify-between gap-3 mb-2">
-                <div class="flex items-center gap-2.5">
-                  <img src="/assets/images/brand-logo.png" class="w-6 h-6 object-contain" />
-                  <div>
-                    <h3 class="text-base font-black text-slate-900 tracking-wide uppercase">${c.name || c.id}</h3>
-                    <span class="text-[11px] font-semibold text-slate-400">${c.location || 'Central Station'}</span>
-                  </div>
-                </div>
-
+              <div class="flex items-center justify-between gap-2 mb-3">
                 <div class="flex items-center gap-2">
-                  <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                    ${c.powerRatingKw || (is30kW ? 30 : 240)}kW
-                  </span>
-                  <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full flex items-center gap-1.5 ${
-                    isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'
-                  }">
-                    <span class="h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}"></span>
-                    ${isOnline ? 'ONLINE' : 'OFFLINE'}
-                  </span>
+                  <span class="h-2 w-2 rounded-full ${isOnline ? 'bg-[#10B981]' : 'bg-[#A3A3A3]'}"></span>
+                  <h3 class="text-[15px] font-bold">${c.id}</h3>
                 </div>
+                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F5F5F5] text-[#737373]">
+                  ${c.powerRatingKw || (is30kW ? 30 : 240)} kW
+                </span>
               </div>
 
-              <!-- Charger Model Transparent Visual -->
-              <div class="h-36 w-full flex items-center justify-center my-2 p-2">
-                <img src="${modelImg}" alt="${c.model}" class="max-h-full max-w-full object-contain filter drop-shadow-sm" />
+              <div class="h-32 w-full flex items-center justify-center my-2">
+                <img src="${modelImg}" alt="${c.model}" class="max-h-full max-w-full object-contain" />
               </div>
 
-              <!-- Price & Power Hero Section (Matching Mobile App) -->
               <div class="text-center my-3">
-                <div class="text-2xl font-black font-mono tracking-tight ${heroColor}">
+                <div class="text-2xl font-bold tabular ${isOnline ? 'text-[#111111]' : 'text-[#A3A3A3]'}">
                   ${heroTitle}
                 </div>
-                <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mt-0.5">
-                  ${heroSubtitle}
-                </div>
               </div>
 
-              <!-- Gun Status Section (Exact Mobile App Gun Cards) -->
               ${is30kW ? `
-                <!-- 30kW Single Gun Card -->
-                <div class="gun-subcard p-3 mb-4">
-                  <div class="flex items-center justify-between mb-2">
-                    <div class="flex items-center gap-2">
-                      <span class="h-2 w-2 rounded-full" style="background-color: ${theme1.color};"></span>
-                      <span class="text-xs font-black text-slate-900 uppercase">GUN 1 (30kW)</span>
-                    </div>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md" style="background-color: ${theme1.bg}; color: ${theme1.color}; border: 1px solid ${theme1.border};">
-                      ${theme1.label}
-                    </span>
+                <div class="bg-[#F5F5F5] rounded-xl p-3 mb-4 flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="h-2 w-2 rounded-full" style="background-color: ${theme1.color};"></span>
+                    <span class="text-xs font-semibold">Gun A · ${theme1.label}</span>
                   </div>
-
-                  <div class="flex items-baseline justify-between mb-2">
-                    <span class="text-lg font-black text-slate-900 font-mono">${power1} kW</span>
-                    ${soc1 ? `<span class="text-[10px] font-bold bg-slate-200 text-slate-800 px-1.5 py-0.5 rounded">${soc1}% SoC</span>` : ''}
-                  </div>
-
-                  <div class="flex justify-between text-[11px] py-0.5">
-                    <span class="text-slate-500 font-medium">Voltage / Current</span>
-                    <span class="font-bold text-slate-800 font-mono">${volt1}V &bull; ${curr1}A</span>
-                  </div>
-                  <div class="flex justify-between text-[11px] py-0.5">
-                    <span class="text-slate-500 font-medium">Session Energy</span>
-                    <span class="font-bold text-slate-800 font-mono">${energy1} kWh</span>
-                  </div>
+                  <span class="text-xs font-bold tabular">${power1} kW · ${energy1} kWh</span>
                 </div>
               ` : `
-                <!-- Dual Gun Cards (Gun A & Gun B) -->
-                <div class="grid grid-cols-2 gap-2.5 mb-4">
-                  
-                  <!-- Gun A -->
-                  <div class="gun-subcard p-3">
-                    <div class="flex items-center justify-between mb-2">
-                      <div class="flex items-center gap-1.5">
-                        <span class="h-2 w-2 rounded-full" style="background-color: ${theme1.color};"></span>
-                        <span class="text-xs font-black text-slate-900">GUN A</span>
-                      </div>
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded" style="background-color: ${theme1.bg}; color: ${theme1.color};">
-                        ${theme1.label}
-                      </span>
+                <div class="grid grid-cols-2 gap-2 mb-4">
+                  <div class="bg-[#F5F5F5] rounded-xl p-3">
+                    <div class="flex items-center gap-1.5 mb-1">
+                      <span class="h-1.5 w-1.5 rounded-full" style="background-color: ${theme1.color};"></span>
+                      <span class="text-xs font-semibold">Gun A</span>
+                      ${soc1 ? `<span class="ml-auto text-[11px] font-bold">${soc1}%</span>` : ''}
                     </div>
-
-                    <div class="flex items-baseline justify-between mb-2">
-                      <span class="text-base font-black text-slate-900 font-mono">${power1} kW</span>
-                      ${soc1 ? `<span class="text-[9px] font-bold bg-slate-200 text-slate-800 px-1 py-0.2 rounded">${soc1}%</span>` : ''}
-                    </div>
-
-                    <div class="text-[10px] text-slate-500 flex justify-between py-0.5">
-                      <span>V / I</span>
-                      <span class="font-bold text-slate-800 font-mono">${volt1}V &bull; ${curr1}A</span>
-                    </div>
-                    <div class="text-[10px] text-slate-500 flex justify-between py-0.5">
-                      <span>Energy</span>
-                      <span class="font-bold text-slate-800 font-mono">${energy1} kWh</span>
-                    </div>
+                    <div class="text-xs font-bold tabular">${power1} kW · ${energy1} kWh</div>
                   </div>
-
-                  <!-- Gun B -->
-                  <div class="gun-subcard p-3">
-                    <div class="flex items-center justify-between mb-2">
-                      <div class="flex items-center gap-1.5">
-                        <span class="h-2 w-2 rounded-full" style="background-color: ${theme2.color};"></span>
-                        <span class="text-xs font-black text-slate-900">GUN B</span>
-                      </div>
-                      <span class="text-[9px] font-bold px-1.5 py-0.5 rounded" style="background-color: ${theme2.bg}; color: ${theme2.color};">
-                        ${theme2.label}
-                      </span>
+                  <div class="bg-[#F5F5F5] rounded-xl p-3">
+                    <div class="flex items-center gap-1.5 mb-1">
+                      <span class="h-1.5 w-1.5 rounded-full" style="background-color: ${theme2.color};"></span>
+                      <span class="text-xs font-semibold">Gun B</span>
+                      ${soc2 ? `<span class="ml-auto text-[11px] font-bold">${soc2}%</span>` : ''}
                     </div>
-
-                    <div class="flex items-baseline justify-between mb-2">
-                      <span class="text-base font-black text-slate-900 font-mono">${power2} kW</span>
-                      ${soc2 ? `<span class="text-[9px] font-bold bg-slate-200 text-slate-800 px-1 py-0.2 rounded">${soc2}%</span>` : ''}
-                    </div>
-
-                    <div class="text-[10px] text-slate-500 flex justify-between py-0.5">
-                      <span>V / I</span>
-                      <span class="font-bold text-slate-800 font-mono">${volt2}V &bull; ${curr2}A</span>
-                    </div>
-                    <div class="text-[10px] text-slate-500 flex justify-between py-0.5">
-                      <span>Energy</span>
-                      <span class="font-bold text-slate-800 font-mono">${energy2} kWh</span>
-                    </div>
+                    <div class="text-xs font-bold tabular">${power2} kW · ${energy2} kWh</div>
                   </div>
-
                 </div>
               `}
             </div>
 
-            <!-- Superadmin Action Footer -->
-            <div class="pt-3 border-t border-slate-100 flex items-center gap-2">
-              <button onclick="openStationModal('${c.id}')" class="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition text-center shadow-sm active:scale-95">
-                ⚙️ Manage Station
+            <div class="flex items-center gap-2">
+              <button onclick="openStationModal('${c.id}')" class="flex-1 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
+                Open
               </button>
-              <button onclick="quickStartStation('${c.id}')" class="p-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold transition active:scale-95" title="Remote Start">
-                ⚡
+              <button onclick="quickStartStation('${c.id}')" class="px-3 py-2 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
+                Start
               </button>
-              <button onclick="quickUnlockStation('${c.id}')" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-bold transition active:scale-95" title="Unlock Cable">
-                🔓
+              <button onclick="quickUnlockStation('${c.id}')" class="px-3 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
+                Unlock
               </button>
             </div>
-
           </div>
         `;
       }).join('');
     }
 
-    // Open Station Modal
     function openStationModal(chargerId) {
       const c = chargers.find(item => item.id.toLowerCase() === chargerId.toLowerCase());
       if (!c) return;
       selectedCharger = c;
 
-      document.getElementById('modal-title').textContent = c.name || c.id.toUpperCase();
-      document.getElementById('modal-subtitle').textContent = `${c.model} • ${c.location || 'Central Superhub'}`;
-
+      document.getElementById('modal-title').textContent = c.id;
       const badge = document.getElementById('modal-status-badge');
-      badge.textContent = c.isOnline ? 'ONLINE' : 'OFFLINE';
-      badge.className = `px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-        c.isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'
+      badge.textContent = c.isOnline ? 'Online' : 'Offline';
+      badge.className = `px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+        c.isOnline ? 'bg-[#ECFDF5] text-[#059669]' : 'bg-[#F5F5F5] text-[#737373]'
       }`;
 
       document.getElementById('input-tariff-rate').value = c.tariffRate || 125;
@@ -893,10 +553,10 @@
         const btn = document.getElementById(`tab-btn-${t}`);
         const panel = document.getElementById(`tab-${t}`);
         if (t === tab) {
-          btn.className = 'py-3 text-xs font-bold border-b-2 border-sky-600 text-sky-600 transition';
+          btn.className = 'py-3 text-xs font-bold border-b-2 border-[#111111] text-[#111111]';
           panel.classList.remove('hidden');
         } else {
-          btn.className = 'py-3 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+          btn.className = 'py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373]';
           panel.classList.add('hidden');
         }
       });
@@ -917,22 +577,16 @@
       document.getElementById('tele-p2').textContent = `${Number(c2.powerKw || 0).toFixed(1)} kW`;
       document.getElementById('tele-e2').textContent = `${Number(c2.energyKwh || 0).toFixed(2)} kWh`;
 
-      document.getElementById('tele-hb').textContent = selectedCharger.lastHeartbeat ? new Date(selectedCharger.lastHeartbeat).toLocaleTimeString() : 'N/A';
-      document.getElementById('tele-tx').textContent = c1.activeTx || c2.activeTx || 'None';
-      document.getElementById('tele-ws').textContent = selectedCharger.isOnline ? 'Connected (OCPP 1.6-J)' : 'Disconnected';
-      document.getElementById('tele-ws').className = `font-bold ml-1 ${selectedCharger.isOnline ? 'text-emerald-600' : 'text-slate-400'}`;
+      document.getElementById('tele-hb').textContent = selectedCharger.lastHeartbeat ? new Date(selectedCharger.lastHeartbeat).toLocaleTimeString() : '--';
+      document.getElementById('tele-tx').textContent = c1.activeTx || c2.activeTx || '--';
+      document.getElementById('tele-ws').textContent = selectedCharger.isOnline ? 'Online' : 'Offline';
     }
 
-    // Save Tariff Rate
     async function saveTariffRate() {
       if (!selectedCharger) return;
       const rate = Number(document.getElementById('input-tariff-rate').value);
       const statusMsg = document.getElementById('tariff-status-msg');
-
-      if (!rate || rate <= 0) {
-        alert('Please enter a valid tariff rate in PKR');
-        return;
-      }
+      if (!rate || rate <= 0) return;
 
       try {
         const res = await fetch(`/api/chargers/${selectedCharger.id}/tariff`, {
@@ -942,30 +596,27 @@
         });
         const data = await res.json();
         if (data.success) {
-          statusMsg.textContent = '✓ Saved successfully';
+          statusMsg.textContent = 'Saved';
           statusMsg.classList.remove('hidden');
           selectedCharger.tariffRate = rate;
-          setTimeout(() => statusMsg.classList.add('hidden'), 3000);
+          setTimeout(() => statusMsg.classList.add('hidden'), 2000);
           fetchChargers();
-        } else {
-          alert(`Error saving tariff: ${data.error || 'Server error'}`);
         }
       } catch (err) {
-        alert(`Network error: ${err.message}`);
+        alert(err.message);
       }
     }
 
-    // Remote Command Dispatch
     async function dispatchRemoteAction(action) {
       if (!selectedCharger) return;
       const chargerId = selectedCharger.id;
       const connectorId = Number(document.getElementById('modal-gun-select').value || 1);
-      const idTag = document.getElementById('modal-idtag-input').value || 'SUPERADMIN_01';
+      const idTag = document.getElementById('modal-idtag-input').value || 'ADMIN';
       const statusBox = document.getElementById('modal-action-status');
 
       statusBox.classList.remove('hidden');
-      statusBox.textContent = `⏳ Dispatching ${action} to station ${chargerId} (Gun ${connectorId})...`;
-      statusBox.className = 'mt-4 p-3 rounded-xl text-xs font-mono bg-sky-50 text-sky-800 border border-sky-200';
+      statusBox.textContent = '...';
+      statusBox.className = 'p-2.5 rounded-lg text-xs bg-white text-[#737373]';
 
       try {
         const res = await fetch(`/api/chargers/${chargerId}/${action}`, {
@@ -975,16 +626,16 @@
         });
         const data = await res.json();
         if (data.success) {
-          statusBox.textContent = `✅ Command ${action} accepted by station [${chargerId}].`;
-          statusBox.className = 'mt-4 p-3 rounded-xl text-xs font-mono bg-emerald-50 text-emerald-800 border border-emerald-200';
+          statusBox.textContent = 'Sent';
+          statusBox.className = 'p-2.5 rounded-lg text-xs bg-[#ECFDF5] text-[#059669] font-semibold';
           setTimeout(fetchChargers, 1000);
         } else {
-          statusBox.textContent = `⚠️ Command rejected: ${data.error || 'Station unavailable'}`;
-          statusBox.className = 'mt-4 p-3 rounded-xl text-xs font-mono bg-rose-50 text-rose-800 border border-rose-200';
+          statusBox.textContent = data.error || 'Failed';
+          statusBox.className = 'p-2.5 rounded-lg text-xs bg-[#FEF2F2] text-[#EF4444] font-semibold';
         }
       } catch (err) {
-        statusBox.textContent = `❌ Network error: ${err.message}`;
-        statusBox.className = 'mt-4 p-3 rounded-xl text-xs font-mono bg-rose-50 text-rose-800 border border-rose-200';
+        statusBox.textContent = err.message;
+        statusBox.className = 'p-2.5 rounded-lg text-xs bg-[#FEF2F2] text-[#EF4444] font-semibold';
       }
     }
 
@@ -994,7 +645,7 @@
     }
 
     async function quickUnlockStation(id) {
-      if (!confirm(`Unlock cable latch for ${id}?`)) return;
+      if (!confirm(`Unlock ${id}?`)) return;
       try {
         const res = await fetch(`/api/chargers/${id}/UnlockConnector`, {
           method: 'POST',
@@ -1002,20 +653,15 @@
           body: JSON.stringify({ connectorId: 1 }),
         });
         const data = await res.json();
-        if (data.success) {
-          alert(`Cable unlocked successfully on ${id}.`);
-        } else {
-          alert(`Unlock failed: ${data.error || 'Relieve tension on cable and retry'}`);
-        }
+        alert(data.success ? 'Unlocked' : (data.error || 'Failed'));
       } catch (e) {
-        alert(`Error: ${e.message}`);
+        alert(e.message);
       }
     }
 
-    // Load Session History
     async function loadChargerHistory(chargerId) {
       const tbody = document.getElementById('modal-history-tbody');
-      tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400 font-mono">Fetching session records...</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-[#A3A3A3]">...</td></tr>';
 
       try {
         const res = await fetch(`/api/chargers/${chargerId}/history`);
@@ -1026,7 +672,7 @@
             document.getElementById('modal-history-count').textContent = data.transactions.length;
 
             if (data.transactions.length === 0) {
-              tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400 font-medium">No recorded transactions for this station yet.</td></tr>';
+              tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-[#A3A3A3]">None</td></tr>';
               return;
             }
 
@@ -1034,32 +680,26 @@
               const kwh = Number(tx.energyDeliveredKwh || (tx.energyDeliveredWh ? tx.energyDeliveredWh / 1000 : 0)).toFixed(2);
               const cost = Math.round(Number(tx.cost || (Number(kwh) * (tx.tariffRate || 125))));
               const time = tx.startTime ? new Date(tx.startTime).toLocaleString() : '--';
-              const reason = tx.stopReason || tx.reason || 'Normal';
+              const reason = tx.stopReason || tx.reason || 'Local';
 
               return `
-                <tr class="hover:bg-slate-50 transition">
-                  <td class="p-3.5 font-bold text-sky-600 font-mono">#${tx.transactionId || tx.id}</td>
-                  <td class="p-3.5 font-bold text-slate-900">Gun ${tx.connectorId || 1}</td>
-                  <td class="p-3.5 text-slate-500">${time}</td>
-                  <td class="p-3.5 font-bold text-slate-900 font-mono">${kwh}</td>
-                  <td class="p-3.5 font-bold text-emerald-600 font-mono">${cost.toLocaleString()} PKR</td>
-                  <td class="p-3.5 text-slate-500">${reason}</td>
-                  <td class="p-3.5">
-                    <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Completed
-                    </span>
-                  </td>
+                <tr class="hover:bg-[#F5F5F5] transition">
+                  <td class="p-3 font-semibold tabular">#${tx.transactionId || tx.id}</td>
+                  <td class="p-3 font-medium">Gun ${tx.connectorId || 1}</td>
+                  <td class="p-3 text-[#737373]">${time}</td>
+                  <td class="p-3 font-semibold tabular">${kwh}</td>
+                  <td class="p-3 font-bold tabular">${cost.toLocaleString()}</td>
+                  <td class="p-3 text-[#737373]">${reason}</td>
                 </tr>
               `;
             }).join('');
           }
         }
-      } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-rose-500 font-mono">Failed to load history records.</td></tr>';
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-[#EF4444]">Error</td></tr>';
       }
     }
 
-    // Simulator Modal & Presets
     function openSimulatorModal() {
       document.getElementById('sim-modal').classList.remove('hidden');
       document.getElementById('sim-modal').classList.add('flex');
@@ -1083,50 +723,11 @@
       closeSimulatorModal();
 
       if (preset === 'both_charging') {
-        simOverrides = {
-          status1: 'Charging',
-          status2: 'Charging',
-          powerKw1: 120.0,
-          powerKw2: 85.0,
-          energyKwh1: 24.8,
-          energyKwh2: 17.5,
-          voltage1: 412,
-          voltage2: 398,
-          current1: 291.2,
-          current2: 213.5,
-          soc1: 68,
-          soc2: 44,
-        };
+        simOverrides = { status1: 'Charging', status2: 'Charging', powerKw1: 120.0, powerKw2: 85.0, energyKwh1: 24.8, energyKwh2: 17.5, voltage1: 412, voltage2: 398, current1: 291.2, current2: 213.5, soc1: 68, soc2: 44 };
       } else if (preset === 'gun_a_charging') {
-        simOverrides = {
-          status1: 'Charging',
-          status2: 'Available',
-          powerKw1: 210.0,
-          powerKw2: 0,
-          energyKwh1: 42.1,
-          energyKwh2: 0,
-          voltage1: 425,
-          voltage2: 0,
-          current1: 494.1,
-          current2: 0,
-          soc1: 82,
-          soc2: null,
-        };
+        simOverrides = { status1: 'Charging', status2: 'Available', powerKw1: 210.0, powerKw2: 0, energyKwh1: 42.1, energyKwh2: 0, voltage1: 425, voltage2: 0, current1: 494.1, current2: 0, soc1: 82, soc2: null };
       } else if (preset === 'vehicle_connected') {
-        simOverrides = {
-          status1: 'Preparing',
-          status2: 'Available',
-          powerKw1: 0,
-          powerKw2: 0,
-          energyKwh1: 0,
-          energyKwh2: 0,
-          voltage1: 400,
-          voltage2: 0,
-          current1: 0,
-          current2: 0,
-          soc1: 35,
-          soc2: null,
-        };
+        simOverrides = { status1: 'Preparing', status2: 'Available', powerKw1: 0, powerKw2: 0, energyKwh1: 0, energyKwh2: 0, voltage1: 400, voltage2: 0, current1: 0, current2: 0, soc1: 35, soc2: null };
       }
 
       applySimData();
@@ -1140,25 +741,9 @@
             ...c,
             isOnline: true,
             connectors: {
-              '1': {
-                id: 1,
-                status: simOverrides.status1,
-                powerKw: simOverrides.powerKw1,
-                energyKwh: simOverrides.energyKwh1,
-                voltage: simOverrides.voltage1,
-                current: simOverrides.current1,
-                soc: simOverrides.soc1,
-              },
-              '2': {
-                id: 2,
-                status: simOverrides.status2,
-                powerKw: simOverrides.powerKw2,
-                energyKwh: simOverrides.energyKwh2,
-                voltage: simOverrides.voltage2,
-                current: simOverrides.current2,
-                soc: simOverrides.soc2,
-              }
-            }
+              '1': { id: 1, status: simOverrides.status1, powerKw: simOverrides.powerKw1, energyKwh: simOverrides.energyKwh1, voltage: simOverrides.voltage1, current: simOverrides.current1, soc: simOverrides.soc1 },
+              '2': { id: 2, status: simOverrides.status2, powerKw: simOverrides.powerKw2, energyKwh: simOverrides.energyKwh2, voltage: simOverrides.voltage2, current: simOverrides.current2, soc: simOverrides.soc2 },
+            },
           };
         }
         return c;
@@ -1167,14 +752,10 @@
       updateCounts();
     }
 
-    // Auto-polling interval: 2.5 seconds
     fetchChargers();
     setInterval(() => {
-      if (!isSimulating) {
-        fetchChargers();
-      }
+      if (!isSimulating) fetchChargers();
     }, 2500);
-
   </script>
 </body>
 </html>

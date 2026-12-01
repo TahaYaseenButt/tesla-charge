@@ -1,17 +1,7 @@
 import React from 'react';
-import {
-  Tabs,
-  TabList,
-  TabTrigger,
-  TabSlot,
-  TabTriggerSlotProps,
-  TabListProps,
-} from 'expo-router/ui';
-import { Pressable, useColorScheme, View, StyleSheet } from 'react-native';
-
-import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
-import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
+import { Tabs, TabList, TabTrigger, TabSlot, TabListProps } from 'expo-router/ui';
+import { Pressable, View, Text, StyleSheet } from 'react-native';
+import { MaxContentWidth, UI } from '@/constants/theme';
 
 export default function AppTabs() {
   return (
@@ -22,8 +12,17 @@ export default function AppTabs() {
           <TabTrigger name="home" href="/" asChild>
             <TabButton>Home</TabButton>
           </TabTrigger>
+          <TabTrigger name="control" href="/control" asChild>
+            <TabButton>Control</TabButton>
+          </TabTrigger>
           <TabTrigger name="history" href="/history" asChild>
             <TabButton>History</TabButton>
+          </TabTrigger>
+          <TabTrigger name="revenue" href="/revenue" asChild>
+            <TabButton>Revenue</TabButton>
+          </TabTrigger>
+          <TabTrigger name="settings" href="/settings" asChild>
+            <TabButton>Settings</TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -35,31 +34,20 @@ export const TabButton = React.forwardRef<any, any>(
   ({ children, isFocused, ...props }: any, ref: any) => {
     return (
       <Pressable ref={ref} {...props} style={({ pressed }: any) => pressed && styles.pressed}>
-        <ThemedView
-          type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-          style={styles.tabButtonView}>
-          <ThemedText type="small" themeColor={isFocused ? 'text' : 'textSecondary'}>
+        <View style={[styles.tabButtonView, isFocused && styles.tabButtonActive]}>
+          <Text style={[styles.tabText, isFocused && styles.tabTextActive]}>
             {children}
-          </ThemedText>
-        </ThemedView>
+          </Text>
+        </View>
       </Pressable>
     );
   }
 );
 
 export function CustomTabList(props: TabListProps) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
-
   return (
     <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        <ThemedText type="smallBold" style={styles.brandText}>
-          ⚡ Tesla Charge
-        </ThemedText>
-
-        {props.children}
-      </ThemedView>
+      <View style={styles.innerContainer}>{props.children}</View>
     </View>
   );
 }
@@ -69,37 +57,39 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 0,
     width: '100%',
-    padding: Spacing.three,
+    backgroundColor: UI.bg,
+    borderTopWidth: UI.hairline,
+    borderTopColor: UI.border,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    flexDirection: 'row',
   },
   innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.five,
-    borderRadius: Spacing.five,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
+    justifyContent: 'space-around',
+    width: '100%',
     maxWidth: MaxContentWidth,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  brandText: {
-    marginRight: 'auto',
   },
   pressed: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
   tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: UI.pill,
+  },
+  tabButtonActive: {
+    backgroundColor: UI.surface,
+  },
+  tabText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: UI.subtext,
+  },
+  tabTextActive: {
+    fontWeight: '700',
+    color: UI.text,
   },
 });
