@@ -27,22 +27,12 @@ app.use(express.static(path.join(__dirname, "public")));
 // API Routes
 app.use("/api", apiRouter);
 
-// Monitor Route: Server Hardware, Load, RAM, CPU Telemetry
-app.get("/monitor", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "monitor.html"));
+// Redirect legacy separate pages to the unified Admin Portal
+app.get(["/om", "/diagnostics", "/logs", "/monitor"], (_req, res) => {
+  res.redirect("/");
 });
 
-// O&M Hardware Control & Diagnostics Center Route
-app.get("/om", (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "om.html"));
-});
-
-// Dedicated Diagnostics & O&M Log Center Dashboard
-app.get(["/diagnostics", "/logs"], (_req, res) => {
-  res.sendFile(path.join(__dirname, "public", "diagnostics.html"));
-});
-
-// Fallback to dashboard
+// Unified Admin Portal
 app.get("*", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });

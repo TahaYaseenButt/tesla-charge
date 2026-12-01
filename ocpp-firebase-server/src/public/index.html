@@ -13,15 +13,14 @@
       -webkit-font-smoothing: antialiased;
     }
     .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
     .station-card {
       background: #FFFFFF;
       border: 1px solid #EBEBEB;
       border-radius: 16px;
       transition: border-color 0.15s ease;
     }
-    .station-card:hover {
-      border-color: #111111;
-    }
+    .station-card:hover { border-color: #111111; }
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #DBDBDB; border-radius: 4px; }
@@ -29,33 +28,43 @@
 </head>
 <body class="min-h-screen flex flex-col bg-white text-[#111111]">
 
-  <!-- Minimalist Top Navigation -->
+  <!-- Unified Minimalist Header -->
   <header class="bg-white border-b border-[#EBEBEB] sticky top-0 z-40">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-2.5">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 shrink-0">
         <img src="/assets/images/brand-logo.png" alt="Logo" class="w-6 h-6 object-contain" onerror="this.src='/assets/images/icon.png'" />
-        <span class="text-[19px] font-bold tracking-tight">Tesla Charge</span>
-        <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F5F5F5] text-[#111111]">
+        <span class="text-[18px] font-bold tracking-tight hidden sm:inline">Tesla Charge</span>
+        <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F5F5F5] text-[#111111] tabular">
           <span class="h-1.5 w-1.5 rounded-full bg-[#10B981]"></span>
           <span id="hdr-fleet-pulse">0 / 0</span>
         </span>
+        <span id="hdr-sys-pill" class="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#F5F5F5] text-[#737373] tabular">
+          CPU --% · RAM --%
+        </span>
       </div>
 
-      <div class="flex items-center gap-2">
-        <button onclick="openSimulatorModal()" class="px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
+      <!-- Primary Single-Page Navigation -->
+      <nav class="flex items-center gap-1 bg-[#F5F5F5] p-1 rounded-full overflow-x-auto">
+        <button onclick="switchMainView('live')" id="nav-live" class="nav-pill px-3.5 py-1 rounded-full text-xs font-semibold transition bg-[#111111] text-white">
+          Live
+        </button>
+        <button onclick="switchMainView('history')" id="nav-history" class="nav-pill px-3.5 py-1 rounded-full text-xs font-semibold transition text-[#737373] hover:text-[#111111]">
+          History
+        </button>
+        <button onclick="switchMainView('firmware')" id="nav-firmware" class="nav-pill px-3.5 py-1 rounded-full text-xs font-semibold transition text-[#737373] hover:text-[#111111]">
+          Firmware
+        </button>
+        <button onclick="switchMainView('logs')" id="nav-logs" class="nav-pill px-3.5 py-1 rounded-full text-xs font-semibold transition text-[#737373] hover:text-[#111111]">
+          Logs
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openSimulatorModal()" class="hidden sm:inline-block px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
           Preview
         </button>
-        <a href="/om" class="px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
-          O&amp;M
-        </a>
-        <a href="/diagnostics" class="hidden sm:inline-block px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
-          Logs
-        </a>
-        <a href="/monitor" class="hidden sm:inline-block px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
-          Monitor
-        </a>
-        <button onclick="fetchChargers(true)" id="btn-refresh" class="px-3.5 py-1.5 rounded-full bg-[#111111] hover:opacity-85 text-white text-xs font-semibold transition">
-          <span id="refresh-icon">Refresh</span>
+        <button onclick="refreshActiveView()" class="px-3.5 py-1.5 rounded-full bg-[#111111] hover:opacity-85 text-white text-xs font-semibold transition">
+          Refresh
         </button>
       </div>
     </div>
@@ -63,70 +72,314 @@
 
   <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 w-full flex-1 flex flex-col gap-6">
 
-    <!-- Minimalist KPI Strip -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <div class="bg-[#F5F5F5] rounded-xl p-4">
-        <div class="text-xs font-medium text-[#737373]">Online</div>
-        <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-active-stations">0 / 0</div>
-      </div>
+    <!-- ========================================================= -->
+    <!-- VIEW 1: LIVE FLEET & CONTROL                              -->
+    <!-- ========================================================= -->
+    <div id="view-live" class="flex flex-col gap-6">
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-[#F5F5F5] rounded-xl p-4">
+          <div class="text-xs font-medium text-[#737373]">Online</div>
+          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-active-stations">0 / 0</div>
+        </div>
+        <div class="bg-[#F5F5F5] rounded-xl p-4">
+          <div class="text-xs font-medium text-[#737373]">Capacity</div>
+          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-capacity">0 kW</div>
+        </div>
+        <div class="bg-[#F5F5F5] rounded-xl p-4">
+          <div class="text-xs font-medium text-[#737373]">Energy</div>
+          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-energy">0.0 kWh</div>
+        </div>
+        <div class="bg-[#F5F5F5] rounded-xl p-4">
+          <div class="text-xs font-medium text-[#737373]">Revenue</div>
+          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-revenue">0 PKR</div>
+        </div>
+      </section>
 
-      <div class="bg-[#F5F5F5] rounded-xl p-4">
-        <div class="text-xs font-medium text-[#737373]">Capacity</div>
-        <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-capacity">450 kW</div>
-      </div>
+      <section class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+          <button onclick="setFilter('all')" id="filter-all" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#111111] text-white">
+            All (<span id="cnt-all">0</span>)
+          </button>
+          <button onclick="setFilter('online')" id="filter-online" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+            Online (<span id="cnt-online">0</span>)
+          </button>
+          <button onclick="setFilter('offline')" id="filter-offline" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+            Offline (<span id="cnt-offline">0</span>)
+          </button>
+          <button onclick="setFilter('240kw')" id="filter-240kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+            240 kW
+          </button>
+          <button onclick="setFilter('60kw')" id="filter-60kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+            60 kW
+          </button>
+          <button onclick="setFilter('30kw')" id="filter-30kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+            30 kW
+          </button>
+        </div>
 
-      <div class="bg-[#F5F5F5] rounded-xl p-4">
-        <div class="text-xs font-medium text-[#737373]">Energy</div>
-        <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-energy">0.0 kWh</div>
-      </div>
+        <div class="min-w-[220px]">
+          <input
+            type="text"
+            id="search-input"
+            oninput="handleSearch(this.value)"
+            placeholder="Search"
+            class="w-full bg-[#F5F5F5] rounded-lg px-3.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+        </div>
+      </section>
 
-      <div class="bg-[#F5F5F5] rounded-xl p-4">
-        <div class="text-xs font-medium text-[#737373]">Revenue</div>
-        <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-revenue">0 PKR</div>
-      </div>
-    </section>
+      <section id="chargers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-10">
+      </section>
+    </div>
 
-    <!-- Filter Pills & Search -->
-    <section class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" id="filter-pills-bar">
-        <button onclick="setFilter('all')" id="filter-all" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#111111] text-white">
-          All (<span id="cnt-all">0</span>)
-        </button>
-        <button onclick="setFilter('online')" id="filter-online" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
-          Online (<span id="cnt-online">0</span>)
-        </button>
-        <button onclick="setFilter('offline')" id="filter-offline" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
-          Offline (<span id="cnt-offline">0</span>)
-        </button>
-        <button onclick="setFilter('240kw')" id="filter-240kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
-          240 kW
-        </button>
-        <button onclick="setFilter('60kw')" id="filter-60kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
-          60 kW
-        </button>
-        <button onclick="setFilter('30kw')" id="filter-30kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
-          30 kW
-        </button>
-      </div>
+    <!-- ========================================================= -->
+    <!-- VIEW 2: ALL HISTORY & REVENUE                             -->
+    <!-- ========================================================= -->
+    <div id="view-history" class="hidden flex-col gap-5 pb-10">
+      <section class="grid grid-cols-3 gap-3">
+        <div class="bg-[#F5F5F5] rounded-xl p-4">
+          <div class="text-xs font-medium text-[#737373]">Sessions</div>
+          <div class="text-2xl font-bold tabular mt-1" id="hist-kpi-count">0</div>
+        </div>
+        <div class="bg-[#F5F5F5] rounded-xl p-4">
+          <div class="text-xs font-medium text-[#737373]">Energy</div>
+          <div class="text-2xl font-bold tabular mt-1" id="hist-kpi-kwh">0.0 kWh</div>
+        </div>
+        <div class="bg-[#F5F5F5] rounded-xl p-4">
+          <div class="text-xs font-medium text-[#737373]">Revenue</div>
+          <div class="text-2xl font-bold tabular mt-1" id="hist-kpi-pkr">0 PKR</div>
+        </div>
+      </section>
 
-      <div class="min-w-[220px]">
-        <input
-          type="text"
-          id="search-input"
-          oninput="handleSearch(this.value)"
-          placeholder="Search"
-          class="w-full bg-[#F5F5F5] rounded-lg px-3.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
-        />
-      </div>
-    </section>
+      <section class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2">
+          <select id="hist-charger-filter" onchange="loadAllHistory()" class="bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none">
+            <option value="all">All Stations</option>
+          </select>
+          <input
+            type="text"
+            id="hist-search"
+            oninput="renderAllHistoryTable()"
+            placeholder="Search"
+            class="bg-[#F5F5F5] rounded-lg px-3.5 py-2 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none w-44 sm:w-56"
+          />
+        </div>
+        <button onclick="exportHistoryCsv()" class="px-3.5 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
+          CSV
+        </button>
+      </section>
 
-    <!-- Stations Grid -->
-    <section id="chargers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-10">
-    </section>
+      <section class="border border-[#EBEBEB] rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#F5F5F5] border-b border-[#EBEBEB] text-[#737373] font-semibold">
+                <th class="p-3.5">ID</th>
+                <th class="p-3.5">Station</th>
+                <th class="p-3.5">Gun</th>
+                <th class="p-3.5">SoC</th>
+                <th class="p-3.5">kWh</th>
+                <th class="p-3.5">PKR</th>
+                <th class="p-3.5">Time</th>
+                <th class="p-3.5">Reason</th>
+              </tr>
+            </thead>
+            <tbody id="all-history-tbody" class="divide-y divide-[#EBEBEB]">
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: FIRMWARE UPGRADE (OTA)                            -->
+    <!-- ========================================================= -->
+    <div id="view-firmware" class="hidden flex-col gap-5 pb-10">
+      <!-- Target Station & Current Versions -->
+      <section class="border border-[#EBEBEB] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-sm font-bold">Station</span>
+            <select id="fw-charger-select" onchange="renderFirmwareChargerState()" class="bg-[#F5F5F5] rounded-lg px-3.5 py-2 text-xs font-bold focus:outline-none">
+            </select>
+            <span id="fw-online-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F5F5F5] text-[#737373]">Offline</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-[#737373]">Status</span>
+            <span id="fw-status-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F5F5F5] text-[#111111]">Idle</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="fw-version-cards">
+          <div class="bg-[#F5F5F5] rounded-xl p-3.5">
+            <div class="text-[11px] text-[#737373]">Controller</div>
+            <div class="text-sm font-bold mono mt-1" id="fw-ver-ctrl">--</div>
+          </div>
+          <div class="bg-[#F5F5F5] rounded-xl p-3.5">
+            <div class="text-[11px] text-[#737373]">OCPP</div>
+            <div class="text-sm font-bold mono mt-1" id="fw-ver-ocpp">--</div>
+          </div>
+          <div class="bg-[#F5F5F5] rounded-xl p-3.5">
+            <div class="text-[11px] text-[#737373]">CCS</div>
+            <div class="text-sm font-bold mono mt-1" id="fw-ver-ccs">--</div>
+          </div>
+          <div class="bg-[#F5F5F5] rounded-xl p-3.5">
+            <div class="text-[11px] text-[#737373]">HMI</div>
+            <div class="text-sm font-bold mono mt-1" id="fw-ver-hmi">--</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Upload & Dispatch Upgrade -->
+      <section class="border border-[#EBEBEB] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <span class="text-sm font-bold">Upgrade</span>
+          <label class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold cursor-pointer transition">
+            <span id="fw-upload-label">Upload File</span>
+            <input type="file" id="fw-file-input" class="hidden" onchange="uploadFirmwareFile(this)" />
+          </label>
+        </div>
+
+        <div id="fw-upload-progress-wrap" class="hidden w-full bg-[#F5F5F5] rounded-full h-1.5 overflow-hidden">
+          <div id="fw-upload-progress-bar" class="bg-[#0095F6] h-full w-0 transition-all"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <input
+            type="text"
+            id="fw-url-input"
+            placeholder="http:// or ftp:// firmware URL"
+            class="sm:col-span-8 bg-[#F5F5F5] rounded-lg px-3.5 py-2.5 text-xs mono text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+          <input
+            type="number"
+            id="fw-retries-input"
+            value="3"
+            min="1"
+            max="10"
+            title="Retries"
+            placeholder="Retries"
+            class="sm:col-span-2 bg-[#F5F5F5] rounded-lg px-3 py-2.5 text-xs font-semibold text-center focus:outline-none"
+          />
+          <button onclick="triggerFirmwareUpdate()" id="btn-fw-update" class="sm:col-span-2 py-2.5 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
+            Update
+          </button>
+        </div>
+
+        <div id="fw-feedback" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+      </section>
+
+      <!-- Hosted Firmware Files -->
+      <section class="border border-[#EBEBEB] rounded-2xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[#EBEBEB] flex items-center justify-between">
+          <span class="text-xs font-bold text-[#737373]">Files (<span id="fw-files-count">0</span>)</span>
+          <button onclick="loadFirmwareFiles()" class="text-xs font-semibold text-[#0095F6]">Refresh</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <tbody id="fw-files-tbody" class="divide-y divide-[#EBEBEB]">
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 4: LOGS (LIVE STREAM + DIAGNOSTIC ARCHIVES)          -->
+    <!-- ========================================================= -->
+    <div id="view-logs" class="hidden flex-col gap-5 pb-10">
+      <!-- Live OCPP Stream -->
+      <section class="border border-[#EBEBEB] rounded-2xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-[#EBEBEB] flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="sse-dot" class="h-2 w-2 rounded-full bg-[#10B981]"></span>
+            <span class="text-xs font-bold">Live</span>
+            <select id="log-stream-charger" onchange="reconnectLogStream()" class="bg-[#F5F5F5] rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none">
+              <option value="ALL">All</option>
+            </select>
+            <input
+              type="text"
+              id="log-stream-filter"
+              oninput="renderLiveLogLines()"
+              placeholder="Filter"
+              class="bg-[#F5F5F5] rounded-lg px-2.5 py-1.5 text-xs text-[#111111] placeholder-[#A3A3A3] focus:outline-none w-32 sm:w-44"
+            />
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button onclick="togglePauseStream()" id="btn-pause-stream" class="px-3 py-1.5 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
+              Pause
+            </button>
+            <button onclick="clearLiveLogs()" class="px-3 py-1.5 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
+              Clear
+            </button>
+            <button onclick="downloadLiveStreamTxt()" class="px-3 py-1.5 rounded-lg bg-[#111111] text-white text-xs font-semibold transition">
+              Download .txt
+            </button>
+          </div>
+        </div>
+
+        <div id="live-log-console" class="bg-[#111111] text-[#E5E5E5] mono text-[11px] leading-relaxed p-4 h-64 overflow-y-auto space-y-1">
+        </div>
+      </section>
+
+      <!-- Charger Diagnostic Archives (GetDiagnostics + FTP Sync + Download) -->
+      <section class="border border-[#EBEBEB] rounded-2xl overflow-hidden">
+        <div class="p-4 border-b border-[#EBEBEB] flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="diag-charger-select" class="bg-[#F5F5F5] rounded-lg px-3 py-1.5 text-xs font-semibold focus:outline-none">
+              <option value="ALL">All Online</option>
+            </select>
+
+            <div class="flex items-center gap-1 bg-[#F5F5F5] p-1 rounded-lg">
+              <button onclick="setDiagHours(1)" id="dh-1" class="dh-btn px-2 py-1 rounded text-[11px] font-semibold text-[#737373]">1h</button>
+              <button onclick="setDiagHours(6)" id="dh-6" class="dh-btn px-2 py-1 rounded text-[11px] font-semibold text-[#737373]">6h</button>
+              <button onclick="setDiagHours(24)" id="dh-24" class="dh-btn px-2 py-1 rounded text-[11px] font-semibold bg-white text-[#111111]">24h</button>
+              <button onclick="setDiagHours(48)" id="dh-48" class="dh-btn px-2 py-1 rounded text-[11px] font-semibold text-[#737373]">48h</button>
+              <button onclick="setDiagHours(168)" id="dh-168" class="dh-btn px-2 py-1 rounded text-[11px] font-semibold text-[#737373]">7d</button>
+            </div>
+
+            <button onclick="requestChargerDiagnostics()" id="btn-req-diag" class="px-3.5 py-1.5 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
+              Pull Logs
+            </button>
+            <button onclick="syncFtpDiagnostics()" id="btn-sync-ftp" class="px-3 py-1.5 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
+              Sync FTP
+            </button>
+            <span id="diag-status-badge" class="text-xs font-semibold text-[#737373]"></span>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <a href="/api/diagnostics/latest-ccs-evse" class="px-3 py-1.5 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold transition">
+              Latest ccs_evse.log
+            </a>
+            <a href="/api/diagnostics/download-all" class="px-3 py-1.5 rounded-lg bg-[#111111] text-white text-xs font-semibold transition">
+              Download All
+            </a>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#F5F5F5] border-b border-[#EBEBEB] text-[#737373] font-semibold">
+                <th class="p-3.5">File</th>
+                <th class="p-3.5">Size</th>
+                <th class="p-3.5">Time</th>
+                <th class="p-3.5 text-right">Download</th>
+              </tr>
+            </thead>
+            <tbody id="diag-files-tbody" class="divide-y divide-[#EBEBEB]">
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
 
   </main>
 
-  <!-- Station Modal -->
+  <!-- ========================================================= -->
+  <!-- STATION FULL CONTROL MODAL (Control / Telemetry / Config / History) -->
+  <!-- ========================================================= -->
   <div id="station-modal" class="fixed inset-0 z-50 bg-black/40 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-[#EBEBEB]">
       <div class="px-5 py-4 border-b border-[#EBEBEB] flex items-center justify-between">
@@ -139,59 +392,98 @@
         </button>
       </div>
 
-      <div class="px-5 border-b border-[#EBEBEB] flex gap-5">
-        <button onclick="setModalTab('controls')" id="tab-btn-controls" class="py-3 text-xs font-bold border-b-2 border-[#111111] text-[#111111]">
+      <div class="px-5 border-b border-[#EBEBEB] flex gap-5 overflow-x-auto">
+        <button onclick="setModalTab('controls')" id="tab-btn-controls" class="py-3 text-xs font-bold border-b-2 border-[#111111] text-[#111111] whitespace-nowrap">
           Control
         </button>
-        <button onclick="setModalTab('telemetry')" id="tab-btn-telemetry" class="py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373]">
+        <button onclick="setModalTab('telemetry')" id="tab-btn-telemetry" class="py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373] whitespace-nowrap">
           Telemetry
         </button>
-        <button onclick="setModalTab('history')" id="tab-btn-history" class="py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373]">
+        <button onclick="setModalTab('config')" id="tab-btn-config" class="py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373] whitespace-nowrap">
+          Config
+        </button>
+        <button onclick="setModalTab('history')" id="tab-btn-history" class="py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373] whitespace-nowrap">
           History (<span id="modal-history-count">0</span>)
         </button>
       </div>
 
-      <div class="p-5 overflow-y-auto flex-1 space-y-5">
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
         <!-- Control Tab -->
-        <div id="tab-controls" class="space-y-4">
-          <div class="bg-[#F5F5F5] rounded-xl p-4 flex items-center justify-between gap-3">
-            <span class="text-sm font-semibold">Tariff</span>
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-[#737373]">PKR</span>
-              <input type="number" id="input-tariff-rate" class="w-20 bg-white rounded-lg px-2.5 py-1.5 text-sm font-semibold text-center focus:outline-none" placeholder="125" />
-              <button onclick="saveTariffRate()" class="px-3.5 py-1.5 rounded-lg bg-[#0095F6] text-white text-xs font-semibold">
-                Save
-              </button>
-              <span id="tariff-status-msg" class="text-xs font-semibold text-[#10B981] hidden"></span>
-            </div>
-          </div>
-
+        <div id="tab-controls" class="space-y-3.5">
+          <!-- Primary Session & Hardware Controls -->
           <div class="bg-[#F5F5F5] rounded-xl p-4 space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-2 gap-2.5">
               <select id="modal-gun-select" class="w-full bg-white rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none">
-                <option value="1">Gun A</option>
-                <option value="2">Gun B</option>
+                <option value="1">Gun A (1)</option>
+                <option value="2">Gun B (2)</option>
+                <option value="0">Station (0)</option>
               </select>
               <input type="text" id="modal-idtag-input" value="ADMIN" placeholder="Tag" class="w-full bg-white rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none" />
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <button onclick="dispatchRemoteAction('RemoteStartTransaction')" class="py-2.5 rounded-lg bg-[#0095F6] text-white text-xs font-semibold">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <button onclick="runStationAction('start')" class="py-2.5 rounded-lg bg-[#0095F6] text-white text-xs font-semibold">
                 Start
               </button>
-              <button onclick="dispatchRemoteAction('RemoteStopTransaction')" class="py-2.5 rounded-lg bg-[#EF4444] text-white text-xs font-semibold">
+              <button onclick="runStationAction('stop')" class="py-2.5 rounded-lg bg-[#EF4444] text-white text-xs font-semibold">
                 Stop
               </button>
-              <button onclick="dispatchRemoteAction('UnlockConnector')" class="py-2.5 rounded-lg bg-white text-[#111111] text-xs font-semibold">
+              <button onclick="runStationAction('unlock')" class="py-2.5 rounded-lg bg-white text-[#111111] text-xs font-semibold">
                 Unlock
               </button>
-              <button onclick="dispatchRemoteAction('Reset')" class="py-2.5 rounded-lg bg-white text-[#111111] text-xs font-semibold">
-                Reboot
+              <button onclick="runStationAction('reset_soft')" class="py-2.5 rounded-lg bg-white text-[#111111] text-xs font-semibold">
+                Soft Reboot
+              </button>
+              <button onclick="runStationAction('reset_hard')" class="col-span-2 sm:col-span-1 py-2.5 rounded-lg bg-white text-[#EF4444] text-xs font-semibold">
+                Hard Reboot
               </button>
             </div>
-
-            <div id="modal-action-status" class="hidden p-2.5 rounded-lg text-xs"></div>
           </div>
+
+          <!-- Tariff + Smart Power Limit Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-[#F5F5F5] rounded-xl p-4 flex items-center justify-between gap-2">
+              <span class="text-xs font-bold">Tariff</span>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] text-[#737373]">PKR</span>
+                <input type="number" id="input-tariff-rate" class="w-20 bg-white rounded-lg px-2.5 py-1.5 text-xs font-bold text-center focus:outline-none" placeholder="125" />
+                <button onclick="saveTariffRate()" class="px-3 py-1.5 rounded-lg bg-[#111111] text-white text-xs font-semibold">
+                  Save
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-[#F5F5F5] rounded-xl p-4 flex items-center justify-between gap-2">
+              <span class="text-xs font-bold">Limit</span>
+              <div class="flex items-center gap-1.5">
+                <input type="number" id="input-power-limit" class="w-20 bg-white rounded-lg px-2.5 py-1.5 text-xs font-bold text-center focus:outline-none" placeholder="kW" />
+                <button onclick="applyPowerLimitKw()" class="px-3 py-1.5 rounded-lg bg-[#0095F6] text-white text-xs font-semibold">
+                  Set kW
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Availability & Maintenance -->
+          <div class="bg-[#F5F5F5] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold">Mode</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="setConnectorAvailability('Operative')" class="px-3 py-1.5 rounded-lg bg-white text-xs font-semibold">
+                Operative
+              </button>
+              <button onclick="setConnectorAvailability('Inoperative')" class="px-3 py-1.5 rounded-lg bg-white text-[#EF4444] text-xs font-semibold">
+                Inoperative
+              </button>
+              <button onclick="sendCustomOcpp('ClearCache', {})" class="px-3 py-1.5 rounded-lg bg-white text-xs font-semibold">
+                Clear Cache
+              </button>
+              <button onclick="triggerStationMeter()" class="px-3 py-1.5 rounded-lg bg-white text-xs font-semibold">
+                Meter
+              </button>
+            </div>
+          </div>
+
+          <div id="modal-action-status" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
         </div>
 
         <!-- Telemetry Tab -->
@@ -232,14 +524,43 @@
             </div>
           </div>
 
-          <div class="bg-[#F5F5F5] rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <div class="bg-[#F5F5F5] rounded-xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             <div><span class="text-[#737373]">Heartbeat:</span> <span id="tele-hb" class="font-semibold ml-1">--</span></div>
             <div><span class="text-[#737373]">Tx:</span> <span id="tele-tx" class="font-semibold ml-1">--</span></div>
+            <div><span class="text-[#737373]">IP:</span> <span id="tele-ip" class="font-semibold ml-1 mono">--</span></div>
             <div><span class="text-[#737373]">Socket:</span> <span id="tele-ws" class="font-semibold ml-1">--</span></div>
           </div>
         </div>
 
-        <!-- History Tab -->
+        <!-- OCPP Config Tab -->
+        <div id="tab-config" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <input
+              type="text"
+              id="cfg-filter-input"
+              oninput="renderStationConfigList()"
+              placeholder="Search key"
+              class="bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs focus:outline-none w-48"
+            />
+            <button onclick="loadStationConfig()" class="px-3.5 py-2 rounded-lg bg-[#111111] text-white text-xs font-semibold">
+              Read Config
+            </button>
+          </div>
+
+          <div class="bg-[#F5F5F5] rounded-xl p-3 grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input type="text" id="cfg-custom-key" placeholder="Key" class="sm:col-span-5 bg-white rounded-lg px-3 py-2 text-xs mono focus:outline-none" />
+            <input type="text" id="cfg-custom-val" placeholder="Value" class="sm:col-span-5 bg-white rounded-lg px-3 py-2 text-xs mono focus:outline-none" />
+            <button onclick="saveCustomConfigKey()" class="sm:col-span-2 py-2 rounded-lg bg-[#0095F6] text-white text-xs font-semibold">
+              Set
+            </button>
+          </div>
+
+          <div id="cfg-list-box" class="border border-[#EBEBEB] rounded-xl divide-y divide-[#EBEBEB] max-h-72 overflow-y-auto text-xs">
+            <div class="p-4 text-center text-[#A3A3A3]">Click Read Config</div>
+          </div>
+        </div>
+
+        <!-- Station History Tab -->
         <div id="tab-history" class="hidden">
           <div class="border border-[#EBEBEB] rounded-xl overflow-hidden">
             <div class="overflow-x-auto">
@@ -264,6 +585,37 @@
     </div>
   </div>
 
+  <!-- ========================================================= -->
+  <!-- ARCHIVE LOG VIEWER MODAL (ccs_evse.log / subfiles)        -->
+  <!-- ========================================================= -->
+  <div id="archive-modal" class="fixed inset-0 z-50 bg-black/50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden border border-[#EBEBEB]">
+      <div class="px-5 py-3.5 border-b border-[#EBEBEB] flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 overflow-hidden">
+          <span id="arch-modal-title" class="text-sm font-bold mono truncate">archive.tar.bz2</span>
+          <select id="arch-subfile-select" onchange="inspectArchiveSubfile()" class="bg-[#F5F5F5] rounded-lg px-2.5 py-1 text-xs font-semibold mono focus:outline-none">
+          </select>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <input
+            type="text"
+            id="arch-line-filter"
+            oninput="renderArchiveContent()"
+            placeholder="Filter"
+            class="bg-[#F5F5F5] rounded-lg px-2.5 py-1.5 text-xs focus:outline-none w-36"
+          />
+          <a id="arch-subfile-dl" href="#" class="px-3 py-1.5 rounded-lg bg-[#0095F6] text-white text-xs font-semibold">
+            Download
+          </a>
+          <button onclick="closeArchiveModal()" class="w-8 h-8 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] flex items-center justify-center text-xs font-bold">
+            ✕
+          </button>
+        </div>
+      </div>
+      <pre id="arch-content-pre" class="flex-1 bg-[#111111] text-[#E5E5E5] mono text-[11px] leading-relaxed p-4 overflow-auto whitespace-pre-wrap"></pre>
+    </div>
+  </div>
+
   <!-- Minimalist Preview Modal -->
   <div id="sim-modal" class="fixed inset-0 z-50 bg-black/40 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl w-full max-w-xs p-5 border border-[#EBEBEB]">
@@ -281,12 +633,24 @@
   </div>
 
   <script>
+    let activeMainView = 'live';
     let chargers = [];
     let currentFilter = 'all';
     let searchQuery = '';
     let selectedCharger = null;
-    let selectedChargerHistory = [];
-    let activeModalTab = 'controls';
+    let stationConfigKeys = [];
+    let allHistoryItems = [];
+    let firmwareFiles = [];
+
+    // Logs & Diagnostics state
+    let logEventSource = null;
+    let liveLogLines = [];
+    let streamPaused = false;
+    let diagHoursBack = 24;
+    let currentArchiveName = '';
+    let currentArchiveRawContent = '';
+
+    // Preview simulator state
     let isSimulating = false;
     let simOverrides = null;
 
@@ -306,7 +670,101 @@
       return STATUS_DOTS[status] || STATUS_DOTS.Available;
     }
 
-    async function fetchChargers(isManual = false) {
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* =========================================================
+       MAIN NAVIGATION
+       ========================================================= */
+    function switchMainView(view) {
+      activeMainView = view;
+      ['live', 'history', 'firmware', 'logs'].forEach(v => {
+        const panel = document.getElementById(`view-${v}`);
+        const btn = document.getElementById(`nav-${v}`);
+        if (v === view) {
+          panel.classList.remove('hidden');
+          panel.classList.add('flex');
+          btn.className = 'nav-pill px-3.5 py-1 rounded-full text-xs font-semibold transition bg-[#111111] text-white';
+        } else {
+          panel.classList.add('hidden');
+          panel.classList.remove('flex');
+          btn.className = 'nav-pill px-3.5 py-1 rounded-full text-xs font-semibold transition text-[#737373] hover:text-[#111111]';
+        }
+      });
+
+      populateChargerSelectors();
+
+      if (view === 'history') loadAllHistory();
+      if (view === 'firmware') {
+        renderFirmwareChargerState();
+        loadFirmwareFiles();
+      }
+      if (view === 'logs') {
+        if (!logEventSource) reconnectLogStream();
+        loadDiagnosticsStatusAndFiles();
+      }
+    }
+
+    function refreshActiveView() {
+      fetchChargers(true);
+      fetchSystemMetrics();
+      if (activeMainView === 'history') loadAllHistory();
+      if (activeMainView === 'firmware') loadFirmwareFiles();
+      if (activeMainView === 'logs') loadDiagnosticsStatusAndFiles();
+    }
+
+    function populateChargerSelectors() {
+      const ids = chargers.map(c => c.id);
+
+      // History filter
+      const histSel = document.getElementById('hist-charger-filter');
+      const prevHist = histSel.value || 'all';
+      histSel.innerHTML = `<option value="all">All Stations</option>` +
+        ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join('');
+      if ([...histSel.options].some(o => o.value === prevHist)) histSel.value = prevHist;
+
+      // Firmware selector
+      const fwSel = document.getElementById('fw-charger-select');
+      const prevFw = fwSel.value;
+      fwSel.innerHTML = ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join('');
+      if (prevFw && ids.includes(prevFw)) fwSel.value = prevFw;
+
+      // Live stream selector
+      const streamSel = document.getElementById('log-stream-charger');
+      const prevStream = streamSel.value || 'ALL';
+      streamSel.innerHTML = `<option value="ALL">All</option>` +
+        ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join('');
+      if ([...streamSel.options].some(o => o.value === prevStream)) streamSel.value = prevStream;
+
+      // Diagnostics pull selector
+      const diagSel = document.getElementById('diag-charger-select');
+      const prevDiag = diagSel.value || 'ALL';
+      diagSel.innerHTML = `<option value="ALL">All Online</option>` +
+        ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join('');
+      if ([...diagSel.options].some(o => o.value === prevDiag)) diagSel.value = prevDiag;
+    }
+
+    /* =========================================================
+       FLEET & SYSTEM POLLING
+       ========================================================= */
+    async function fetchSystemMetrics() {
+      try {
+        const res = await fetch('/api/system/metrics');
+        if (!res.ok) return;
+        const m = await res.json();
+        const cpu = m?.hardware?.cpuUsagePercent ?? 0;
+        const ram = m?.hardware?.ramUsagePercent ?? 0;
+        const pill = document.getElementById('hdr-sys-pill');
+        if (pill) pill.textContent = `CPU ${cpu}% · RAM ${ram}%`;
+      } catch (_e) {}
+    }
+
+    async function fetchChargers() {
       if (isSimulating && simOverrides) {
         applySimData();
         return;
@@ -325,11 +783,9 @@
           if (net.success) {
             const energy = net.totalEnergyDeliveredKwh || 0;
             const revenue = net.totalRevenuePkr || 0;
-
             if (Array.isArray(net.connectedChargers)) {
               connectedSet = new Set(net.connectedChargers.map(ch => (ch.chargePointId || '').toLowerCase()));
             }
-
             document.getElementById('stat-total-energy').textContent = `${energy.toFixed(1)} kWh`;
             document.getElementById('stat-total-revenue').textContent = `${Math.round(revenue).toLocaleString()} PKR`;
           }
@@ -340,16 +796,22 @@
           if (data.success && Array.isArray(data.chargers)) {
             chargers = data.chargers.map(c => {
               if (connectedSet !== null) {
-                const isConn = connectedSet.has(c.id.toLowerCase());
+                const isConn = connectedSet.has(c.id.toLowerCase()) || Boolean(c.isOnline);
                 return { ...c, isOnline: isConn, status: isConn ? 'Online' : 'Offline' };
               }
               return c;
             });
+
             renderChargersGrid();
             updateCounts();
+            populateChargerSelectors();
 
             const onlineCount = chargers.filter(c => c.isOnline).length;
+            const totalCap = chargers.reduce((acc, c) => acc + Number(c.powerRatingKw || 0), 0);
             document.getElementById('stat-active-stations').textContent = `${onlineCount} / ${chargers.length}`;
+            document.getElementById('stat-total-capacity').textContent = `${totalCap || 450} kW`;
+
+            if (activeMainView === 'firmware') renderFirmwareChargerState();
           }
         }
 
@@ -360,9 +822,7 @@
             updateModalDetails();
           }
         }
-      } catch (err) {
-        console.warn('Sync error:', err);
-      }
+      } catch (_err) {}
     }
 
     function setFilter(filter) {
@@ -439,6 +899,7 @@
 
         const isChargingA = isOnline && status1 === 'Charging';
         const isChargingB = isOnline && !is30kW && status2 === 'Charging';
+        const isAnyCharging = isChargingA || isChargingB;
         const totalLivePower = (Number(power1) + (is30kW ? 0 : Number(power2))).toFixed(1);
 
         let modelImg = '/assets/images/models/charger_240kw.png';
@@ -446,23 +907,23 @@
         else if (c.powerRatingKw <= 80 || c.model?.includes('60')) modelImg = '/assets/images/models/charger_60kw.png';
 
         let heroTitle = isOnline ? 'Ready' : 'Offline';
-        if (isChargingA || isChargingB) heroTitle = `${totalLivePower} kW`;
+        if (isAnyCharging) heroTitle = `${totalLivePower} kW`;
 
         return `
-          <div class="station-card p-5 flex flex-col justify-between" id="card-${c.id}">
+          <div class="station-card p-5 flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between gap-2 mb-3">
                 <div class="flex items-center gap-2">
                   <span class="h-2 w-2 rounded-full ${isOnline ? 'bg-[#10B981]' : 'bg-[#A3A3A3]'}"></span>
-                  <h3 class="text-[15px] font-bold">${c.id}</h3>
+                  <h3 class="text-[15px] font-bold">${escapeHtml(c.id)}</h3>
                 </div>
                 <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F5F5F5] text-[#737373]">
                   ${c.powerRatingKw || (is30kW ? 30 : 240)} kW
                 </span>
               </div>
 
-              <div class="h-32 w-full flex items-center justify-center my-2">
-                <img src="${modelImg}" alt="${c.model}" class="max-h-full max-w-full object-contain" />
+              <div class="h-28 w-full flex items-center justify-center my-2 cursor-pointer" onclick="openStationModal('${escapeHtml(c.id)}')">
+                <img src="${modelImg}" alt="${escapeHtml(c.model)}" class="max-h-full max-w-full object-contain" />
               </div>
 
               <div class="text-center my-3">
@@ -502,13 +963,19 @@
             </div>
 
             <div class="flex items-center gap-2">
-              <button onclick="openStationModal('${c.id}')" class="flex-1 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
-                Open
+              <button onclick="openStationModal('${escapeHtml(c.id)}')" class="flex-1 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
+                Control
               </button>
-              <button onclick="quickStartStation('${c.id}')" class="px-3 py-2 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
-                Start
-              </button>
-              <button onclick="quickUnlockStation('${c.id}')" class="px-3 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
+              ${isAnyCharging ? `
+                <button onclick="quickStopStation('${escapeHtml(c.id)}')" class="px-3.5 py-2 rounded-lg bg-[#EF4444] hover:opacity-90 text-white text-xs font-semibold transition">
+                  Stop
+                </button>
+              ` : `
+                <button onclick="quickStartStation('${escapeHtml(c.id)}')" class="px-3.5 py-2 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
+                  Start
+                </button>
+              `}
+              <button onclick="quickUnlockStation('${escapeHtml(c.id)}')" class="px-3 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
                 Unlock
               </button>
             </div>
@@ -517,10 +984,14 @@
       }).join('');
     }
 
+    /* =========================================================
+       STATION CONTROL MODAL (Control / Telemetry / Config / History)
+       ========================================================= */
     function openStationModal(chargerId) {
       const c = chargers.find(item => item.id.toLowerCase() === chargerId.toLowerCase());
       if (!c) return;
       selectedCharger = c;
+      stationConfigKeys = [];
 
       document.getElementById('modal-title').textContent = c.id;
       const badge = document.getElementById('modal-status-badge');
@@ -530,8 +1001,11 @@
       }`;
 
       document.getElementById('input-tariff-rate').value = c.tariffRate || 125;
+      document.getElementById('input-power-limit').value = c.powerRatingKw || 240;
       document.getElementById('modal-action-status').classList.add('hidden');
+      document.getElementById('cfg-list-box').innerHTML = `<div class="p-4 text-center text-[#A3A3A3]">Click Read Config</div>`;
 
+      setModalTab('controls');
       updateModalDetails();
       loadChargerHistory(c.id);
 
@@ -548,18 +1022,29 @@
     }
 
     function setModalTab(tab) {
-      activeModalTab = tab;
-      ['controls', 'telemetry', 'history'].forEach(t => {
+      ['controls', 'telemetry', 'config', 'history'].forEach(t => {
         const btn = document.getElementById(`tab-btn-${t}`);
         const panel = document.getElementById(`tab-${t}`);
         if (t === tab) {
-          btn.className = 'py-3 text-xs font-bold border-b-2 border-[#111111] text-[#111111]';
+          btn.className = 'py-3 text-xs font-bold border-b-2 border-[#111111] text-[#111111] whitespace-nowrap';
           panel.classList.remove('hidden');
         } else {
-          btn.className = 'py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373]';
+          btn.className = 'py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373] whitespace-nowrap';
           panel.classList.add('hidden');
         }
       });
+      if (tab === 'config' && stationConfigKeys.length === 0) {
+        loadStationConfig();
+      }
+    }
+
+    function showModalStatus(msg, isError = false) {
+      const box = document.getElementById('modal-action-status');
+      box.classList.remove('hidden');
+      box.textContent = msg;
+      box.className = isError
+        ? 'p-3 rounded-xl text-xs font-semibold bg-[#FEF2F2] text-[#EF4444]'
+        : 'p-3 rounded-xl text-xs font-semibold bg-[#ECFDF5] text-[#059669]';
     }
 
     function updateModalDetails() {
@@ -578,14 +1063,60 @@
       document.getElementById('tele-e2').textContent = `${Number(c2.energyKwh || 0).toFixed(2)} kWh`;
 
       document.getElementById('tele-hb').textContent = selectedCharger.lastHeartbeat ? new Date(selectedCharger.lastHeartbeat).toLocaleTimeString() : '--';
-      document.getElementById('tele-tx').textContent = c1.activeTx || c2.activeTx || '--';
+      document.getElementById('tele-tx').textContent = c1.activeTx?.transactionId || c2.activeTx?.transactionId || '--';
+      document.getElementById('tele-ip').textContent = selectedCharger.clientIp || '--';
       document.getElementById('tele-ws').textContent = selectedCharger.isOnline ? 'Online' : 'Offline';
+    }
+
+    async function runStationAction(kind) {
+      if (!selectedCharger) return;
+      const id = selectedCharger.id;
+      const connectorId = Number(document.getElementById('modal-gun-select').value || 1);
+      const idTag = document.getElementById('modal-idtag-input').value || 'ADMIN';
+      showModalStatus('...');
+
+      try {
+        let url = '';
+        let body = {};
+        if (kind === 'start') {
+          url = `/api/chargers/${id}/start`;
+          body = { connectorId: connectorId || 1, idTag };
+        } else if (kind === 'stop') {
+          url = `/api/chargers/${id}/stop`;
+          body = { connectorId: connectorId || 1 };
+        } else if (kind === 'unlock') {
+          url = `/api/chargers/${id}/unlock`;
+          body = { connectorId: connectorId || 1 };
+        } else if (kind === 'reset_soft') {
+          url = `/api/chargers/${id}/reset`;
+          body = { type: 'Soft' };
+        } else if (kind === 'reset_hard') {
+          if (!confirm(`Hard reboot ${id}?`)) return;
+          url = `/api/chargers/${id}/reset`;
+          body = { type: 'Hard' };
+        }
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (data.success) {
+          const statusStr = data.result?.status ? ` (${data.result.status})` : '';
+          showModalStatus(`Done${statusStr}`);
+          setTimeout(fetchChargers, 900);
+        } else {
+          showModalStatus(data.error || 'Failed', true);
+        }
+      } catch (err) {
+        showModalStatus(err.message, true);
+      }
     }
 
     async function saveTariffRate() {
       if (!selectedCharger) return;
       const rate = Number(document.getElementById('input-tariff-rate').value);
-      const statusMsg = document.getElementById('tariff-status-msg');
       if (!rate || rate <= 0) return;
 
       try {
@@ -596,66 +1127,205 @@
         });
         const data = await res.json();
         if (data.success) {
-          statusMsg.textContent = 'Saved';
-          statusMsg.classList.remove('hidden');
           selectedCharger.tariffRate = rate;
-          setTimeout(() => statusMsg.classList.add('hidden'), 2000);
+          showModalStatus(`Tariff: ${rate} PKR`);
           fetchChargers();
+        } else {
+          showModalStatus(data.error || 'Failed', true);
         }
       } catch (err) {
-        alert(err.message);
+        showModalStatus(err.message, true);
       }
     }
 
-    async function dispatchRemoteAction(action) {
+    async function applyPowerLimitKw() {
       if (!selectedCharger) return;
-      const chargerId = selectedCharger.id;
-      const connectorId = Number(document.getElementById('modal-gun-select').value || 1);
-      const idTag = document.getElementById('modal-idtag-input').value || 'ADMIN';
-      const statusBox = document.getElementById('modal-action-status');
-
-      statusBox.classList.remove('hidden');
-      statusBox.textContent = '...';
-      statusBox.className = 'p-2.5 rounded-lg text-xs bg-white text-[#737373]';
+      const kw = Number(document.getElementById('input-power-limit').value);
+      if (!kw || kw <= 0) return;
+      const connectorId = Number(document.getElementById('modal-gun-select').value ?? 0);
+      const limitWatts = Math.round(kw * 1000);
+      showModalStatus('...');
 
       try {
-        const res = await fetch(`/api/chargers/${chargerId}/${action}`, {
+        const res = await fetch(`/api/chargers/${selectedCharger.id}/command`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ connectorId, idTag }),
+          body: JSON.stringify({
+            action: 'SetChargingProfile',
+            payload: {
+              connectorId,
+              csChargingProfiles: {
+                chargingProfileId: 1,
+                stackLevel: 1,
+                chargingProfilePurpose: 'TxDefaultProfile',
+                chargingProfileKind: 'Absolute',
+                chargingSchedule: {
+                  chargingRateUnit: 'W',
+                  chargingSchedulePeriod: [{ startPeriod: 0, limit: limitWatts }],
+                },
+              },
+            },
+          }),
         });
         const data = await res.json();
         if (data.success) {
-          statusBox.textContent = 'Sent';
-          statusBox.className = 'p-2.5 rounded-lg text-xs bg-[#ECFDF5] text-[#059669] font-semibold';
-          setTimeout(fetchChargers, 1000);
+          showModalStatus(`Limit: ${kw} kW (${data.result?.status || 'Accepted'})`);
         } else {
-          statusBox.textContent = data.error || 'Failed';
-          statusBox.className = 'p-2.5 rounded-lg text-xs bg-[#FEF2F2] text-[#EF4444] font-semibold';
+          showModalStatus(data.error || 'Failed', true);
         }
       } catch (err) {
-        statusBox.textContent = err.message;
-        statusBox.className = 'p-2.5 rounded-lg text-xs bg-[#FEF2F2] text-[#EF4444] font-semibold';
+        showModalStatus(err.message, true);
+      }
+    }
+
+    async function setConnectorAvailability(type) {
+      if (!selectedCharger) return;
+      const connectorId = Number(document.getElementById('modal-gun-select').value ?? 0);
+      await sendCustomOcpp('ChangeAvailability', { connectorId, type });
+    }
+
+    async function triggerStationMeter() {
+      if (!selectedCharger) return;
+      const connectorId = Number(document.getElementById('modal-gun-select').value || 1);
+      await sendCustomOcpp('TriggerMessage', { requestedMessage: 'MeterValues', connectorId });
+    }
+
+    async function sendCustomOcpp(action, payload) {
+      if (!selectedCharger) return;
+      showModalStatus('...');
+      try {
+        const res = await fetch(`/api/chargers/${selectedCharger.id}/command`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, payload }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showModalStatus(`${action}: ${data.result?.status || 'OK'}`);
+        } else {
+          showModalStatus(data.error || 'Failed', true);
+        }
+      } catch (err) {
+        showModalStatus(err.message, true);
       }
     }
 
     async function quickStartStation(id) {
-      openStationModal(id);
-      dispatchRemoteAction('RemoteStartTransaction');
+      try {
+        const res = await fetch(`/api/chargers/${id}/start`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ connectorId: 1, idTag: 'ADMIN' }),
+        });
+        const data = await res.json();
+        if (!data.success) alert(data.error || 'Failed');
+        setTimeout(fetchChargers, 800);
+      } catch (e) {
+        alert(e.message);
+      }
     }
 
-    async function quickUnlockStation(id) {
-      if (!confirm(`Unlock ${id}?`)) return;
+    async function quickStopStation(id) {
       try {
-        const res = await fetch(`/api/chargers/${id}/UnlockConnector`, {
+        const res = await fetch(`/api/chargers/${id}/stop`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ connectorId: 1 }),
         });
         const data = await res.json();
-        alert(data.success ? 'Unlocked' : (data.error || 'Failed'));
+        if (!data.success) alert(data.error || 'Failed');
+        setTimeout(fetchChargers, 800);
       } catch (e) {
         alert(e.message);
+      }
+    }
+
+    async function quickUnlockStation(id) {
+      try {
+        const res = await fetch(`/api/chargers/${id}/unlock`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ connectorId: 1 }),
+        });
+        const data = await res.json();
+        if (!data.success) alert(data.error || 'Failed');
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    /* ----- OCPP Configuration Editor ----- */
+    async function loadStationConfig() {
+      if (!selectedCharger) return;
+      const box = document.getElementById('cfg-list-box');
+      box.innerHTML = `<div class="p-4 text-center text-[#A3A3A3]">...</div>`;
+      try {
+        const res = await fetch(`/api/chargers/${selectedCharger.id}/config`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.result?.configurationKey)) {
+          stationConfigKeys = data.result.configurationKey;
+          renderStationConfigList();
+        } else {
+          box.innerHTML = `<div class="p-4 text-center text-[#EF4444]">${escapeHtml(data.error || 'Offline')}</div>`;
+        }
+      } catch (err) {
+        box.innerHTML = `<div class="p-4 text-center text-[#EF4444]">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderStationConfigList() {
+      const box = document.getElementById('cfg-list-box');
+      const q = (document.getElementById('cfg-filter-input').value || '').trim().toLowerCase();
+      const items = stationConfigKeys.filter(item => !q || String(item.key).toLowerCase().includes(q));
+      if (!items.length) {
+        box.innerHTML = `<div class="p-4 text-center text-[#A3A3A3]">None</div>`;
+        return;
+      }
+      box.innerHTML = items.map((item, idx) => `
+        <div class="px-3.5 py-2.5 flex items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold mono truncate">${escapeHtml(item.key)}</div>
+          </div>
+          ${item.readonly ? `
+            <span class="mono text-[#737373] truncate max-w-[200px]">${escapeHtml(item.value)}</span>
+          ` : `
+            <div class="flex items-center gap-1.5">
+              <input id="cfg-val-${idx}" value="${escapeHtml(item.value)}" class="bg-[#F5F5F5] rounded px-2.5 py-1 mono text-xs w-36 focus:outline-none" />
+              <button onclick="updateConfigKey('${escapeHtml(item.key)}', 'cfg-val-${idx}')" class="px-2.5 py-1 rounded bg-[#111111] text-white font-semibold">
+                Save
+              </button>
+            </div>
+          `}
+        </div>
+      `).join('');
+    }
+
+    async function updateConfigKey(key, inputId) {
+      if (!selectedCharger) return;
+      const value = document.getElementById(inputId)?.value ?? '';
+      await pushConfigKeyValue(key, value);
+    }
+
+    async function saveCustomConfigKey() {
+      const key = (document.getElementById('cfg-custom-key').value || '').trim();
+      const value = document.getElementById('cfg-custom-val').value ?? '';
+      if (!key) return;
+      await pushConfigKeyValue(key, value);
+    }
+
+    async function pushConfigKeyValue(key, value) {
+      if (!selectedCharger) return;
+      try {
+        const res = await fetch(`/api/chargers/${selectedCharger.id}/config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key, value: String(value) }),
+        });
+        const data = await res.json();
+        alert(data.success ? `${key}: ${data.result?.status || 'Saved'}` : (data.error || 'Failed'));
+        if (data.success) loadStationConfig();
+      } catch (err) {
+        alert(err.message);
       }
     }
 
@@ -668,28 +1338,24 @@
         if (res.ok) {
           const data = await res.json();
           if (data.success && Array.isArray(data.transactions)) {
-            selectedChargerHistory = data.transactions;
             document.getElementById('modal-history-count').textContent = data.transactions.length;
-
             if (data.transactions.length === 0) {
               tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-[#A3A3A3]">None</td></tr>';
               return;
             }
-
             tbody.innerHTML = data.transactions.map(tx => {
               const kwh = Number(tx.energyDeliveredKwh || (tx.energyDeliveredWh ? tx.energyDeliveredWh / 1000 : 0)).toFixed(2);
               const cost = Math.round(Number(tx.cost || (Number(kwh) * (tx.tariffRate || 125))));
               const time = tx.startTime ? new Date(tx.startTime).toLocaleString() : '--';
               const reason = tx.stopReason || tx.reason || 'Local';
-
               return `
-                <tr class="hover:bg-[#F5F5F5] transition">
-                  <td class="p-3 font-semibold tabular">#${tx.transactionId || tx.id}</td>
-                  <td class="p-3 font-medium">Gun ${tx.connectorId || 1}</td>
-                  <td class="p-3 text-[#737373]">${time}</td>
+                <tr class="hover:bg-[#F5F5F5]">
+                  <td class="p-3 font-semibold tabular">#${escapeHtml(tx.transactionId || tx.id)}</td>
+                  <td class="p-3">Gun ${escapeHtml(tx.connectorId || 1)}</td>
+                  <td class="p-3 text-[#737373]">${escapeHtml(time)}</td>
                   <td class="p-3 font-semibold tabular">${kwh}</td>
                   <td class="p-3 font-bold tabular">${cost.toLocaleString()}</td>
-                  <td class="p-3 text-[#737373]">${reason}</td>
+                  <td class="p-3 text-[#737373]">${escapeHtml(reason)}</td>
                 </tr>
               `;
             }).join('');
@@ -700,6 +1366,538 @@
       }
     }
 
+    /* =========================================================
+       VIEW 2: ALL HISTORY & CSV EXPORT
+       ========================================================= */
+    async function loadAllHistory() {
+      const charger = document.getElementById('hist-charger-filter')?.value || 'all';
+      const tbody = document.getElementById('all-history-tbody');
+      tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-[#A3A3A3]">...</td></tr>`;
+
+      try {
+        const res = await fetch(`/api/history?charger=${encodeURIComponent(charger)}`);
+        const data = await res.json();
+        if (data.success) {
+          allHistoryItems = data.transactions || [];
+          document.getElementById('hist-kpi-count').textContent = data.count || 0;
+          document.getElementById('hist-kpi-kwh').textContent = `${Number(data.totalKwh || 0).toFixed(1)} kWh`;
+          document.getElementById('hist-kpi-pkr').textContent = `${Number(data.totalRevenuePkr || 0).toLocaleString()} PKR`;
+          renderAllHistoryTable();
+        }
+      } catch (_e) {
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-[#EF4444]">Error</td></tr>`;
+      }
+    }
+
+    function renderAllHistoryTable() {
+      const tbody = document.getElementById('all-history-tbody');
+      const q = (document.getElementById('hist-search')?.value || '').trim().toLowerCase();
+
+      const rows = allHistoryItems.filter(tx => {
+        if (!q) return true;
+        return (
+          String(tx.transactionId || tx.id || '').toLowerCase().includes(q) ||
+          String(tx.chargePointId || '').toLowerCase().includes(q) ||
+          String(tx.idTag || '').toLowerCase().includes(q) ||
+          String(tx.stopReason || tx.reason || '').toLowerCase().includes(q)
+        );
+      });
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-[#A3A3A3]">None</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(tx => {
+        const kwh = Number(tx.energyDeliveredKwh || (tx.energyDeliveredWh ? tx.energyDeliveredWh / 1000 : 0)).toFixed(2);
+        const cost = Math.round(Number(tx.cost || Number(kwh) * (tx.tariffRate || 125)));
+        const socStr = (tx.socStart != null || tx.socStop != null)
+          ? `${tx.socStart ?? '--'}% → ${tx.socStop ?? '--'}%`
+          : '--';
+        const time = tx.startTime ? new Date(tx.startTime).toLocaleString() : '--';
+        const reason = tx.stopReason || tx.reason || 'Local';
+
+        return `
+          <tr class="hover:bg-[#F5F5F5] transition">
+            <td class="p-3.5 font-semibold tabular">#${escapeHtml(tx.transactionId || tx.id)}</td>
+            <td class="p-3.5 font-bold">${escapeHtml(tx.chargePointId || 'charger1')}</td>
+            <td class="p-3.5">Gun ${escapeHtml(tx.connectorId || 1)}</td>
+            <td class="p-3.5 tabular text-[#737373]">${escapeHtml(socStr)}</td>
+            <td class="p-3.5 font-semibold tabular">${kwh}</td>
+            <td class="p-3.5 font-bold tabular">${cost.toLocaleString()}</td>
+            <td class="p-3.5 text-[#737373] whitespace-nowrap">${escapeHtml(time)}</td>
+            <td class="p-3.5 text-[#737373]">${escapeHtml(reason)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function exportHistoryCsv() {
+      if (!allHistoryItems.length) return;
+      const headers = ['ID', 'Station', 'Gun', 'SoC_Start', 'SoC_Stop', 'kWh', 'PKR', 'Start', 'Stop', 'Reason'];
+      const lines = [headers.join(',')];
+      allHistoryItems.forEach(tx => {
+        const kwh = Number(tx.energyDeliveredKwh || (tx.energyDeliveredWh ? tx.energyDeliveredWh / 1000 : 0)).toFixed(2);
+        const cost = Math.round(Number(tx.cost || Number(kwh) * (tx.tariffRate || 125)));
+        lines.push([
+          tx.transactionId || tx.id || '',
+          tx.chargePointId || 'charger1',
+          tx.connectorId || 1,
+          tx.socStart ?? '',
+          tx.socStop ?? '',
+          kwh,
+          cost,
+          tx.startTime || '',
+          tx.stopTime || '',
+          `"${String(tx.stopReason || tx.reason || 'Local').replace(/"/g, '""')}"`
+        ].join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `sessions_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    /* =========================================================
+       VIEW 3: FIRMWARE UPGRADE (OTA)
+       ========================================================= */
+    function parseFirmwareSubsystems(verStr) {
+      const out = { ctrl: '--', ocpp: '--', ccs: '--', hmi: '--' };
+      if (!verStr || verStr === '--' || verStr === 'Unknown') return out;
+      const parts = String(verStr).split(/[;,|\s]+/).filter(Boolean);
+      let matched = false;
+      parts.forEach(p => {
+        const [k, v] = p.split(/[:=]/);
+        if (!v) return;
+        const ku = k.toUpperCase();
+        if (ku.includes('CONTROL') || ku.includes('CTRL') || ku.includes('MCU')) { out.ctrl = v; matched = true; }
+        else if (ku.includes('OCPP') || ku.includes('COMM') || ku.includes('NET')) { out.ocpp = v; matched = true; }
+        else if (ku.includes('CCS') || ku.includes('PLC') || ku.includes('SECC')) { out.ccs = v; matched = true; }
+        else if (ku.includes('HMI') || ku.includes('UI') || ku.includes('DISP')) { out.hmi = v; matched = true; }
+      });
+      if (!matched) out.ctrl = verStr;
+      return out;
+    }
+
+    function renderFirmwareChargerState() {
+      const selId = document.getElementById('fw-charger-select')?.value;
+      const c = chargers.find(item => item.id === selId) || chargers[0];
+      if (!c) return;
+
+      const onlinePill = document.getElementById('fw-online-pill');
+      onlinePill.textContent = c.isOnline ? 'Online' : 'Offline';
+      onlinePill.className = `px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+        c.isOnline ? 'bg-[#ECFDF5] text-[#059669]' : 'bg-[#F5F5F5] text-[#737373]'
+      }`;
+
+      const fwStatus = c.firmwareStatus || 'Idle';
+      const statusPill = document.getElementById('fw-status-pill');
+      statusPill.textContent = fwStatus;
+      const isOk = ['Installed', 'Downloaded'].includes(fwStatus);
+      const isErr = fwStatus.toLowerCase().includes('fail');
+      statusPill.className = `px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+        isErr ? 'bg-[#FEF2F2] text-[#EF4444]' : isOk ? 'bg-[#ECFDF5] text-[#059669]' : 'bg-[#F5F5F5] text-[#111111]'
+      }`;
+
+      const subs = parseFirmwareSubsystems(c.firmwareVersion);
+      document.getElementById('fw-ver-ctrl').textContent = subs.ctrl;
+      document.getElementById('fw-ver-ocpp').textContent = subs.ocpp;
+      document.getElementById('fw-ver-ccs').textContent = subs.ccs;
+      document.getElementById('fw-ver-hmi').textContent = subs.hmi;
+    }
+
+    function showFwFeedback(msg, isErr = false) {
+      const el = document.getElementById('fw-feedback');
+      el.classList.remove('hidden');
+      el.textContent = msg;
+      el.className = isErr
+        ? 'p-3 rounded-xl text-xs font-semibold bg-[#FEF2F2] text-[#EF4444]'
+        : 'p-3 rounded-xl text-xs font-semibold bg-[#ECFDF5] text-[#059669]';
+    }
+
+    async function loadFirmwareFiles() {
+      const tbody = document.getElementById('fw-files-tbody');
+      try {
+        const res = await fetch('/api/firmware/files');
+        const data = await res.json();
+        if (!data.success) return;
+        firmwareFiles = data.files || [];
+        document.getElementById('fw-files-count').textContent = firmwareFiles.length;
+
+        if (!firmwareFiles.length) {
+          tbody.innerHTML = `<tr><td class="p-6 text-center text-[#A3A3A3]">None</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = firmwareFiles.map(f => `
+          <tr class="hover:bg-[#F5F5F5]">
+            <td class="p-3.5 font-semibold mono">${escapeHtml(f.name)}</td>
+            <td class="p-3.5 text-[#737373] tabular">${f.sizeKB} KB</td>
+            <td class="p-3.5 text-[#737373] whitespace-nowrap">${new Date(f.modifiedAt).toLocaleString()}</td>
+            <td class="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+              <button onclick="selectFirmwareUrl('${escapeHtml(f.httpUrl)}')" class="px-2.5 py-1 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] font-semibold">
+                HTTP
+              </button>
+              ${f.ftpUrl ? `
+                <button onclick="selectFirmwareUrl('${escapeHtml(f.ftpUrl)}')" class="px-2.5 py-1 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] font-semibold">
+                  FTP
+                </button>
+              ` : ''}
+              <button onclick="deleteFirmwareFile('${escapeHtml(f.name)}')" class="px-2.5 py-1 rounded-lg bg-[#FEF2F2] text-[#EF4444] font-semibold">
+                Delete
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (_e) {}
+    }
+
+    function selectFirmwareUrl(url) {
+      document.getElementById('fw-url-input').value = url;
+    }
+
+    function uploadFirmwareFile(input) {
+      const file = input.files?.[0];
+      if (!file) return;
+
+      const wrap = document.getElementById('fw-upload-progress-wrap');
+      const bar = document.getElementById('fw-upload-progress-bar');
+      const lbl = document.getElementById('fw-upload-label');
+
+      wrap.classList.remove('hidden');
+      bar.style.width = '0%';
+      lbl.textContent = 'Uploading...';
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `/api/firmware/upload/${encodeURIComponent(file.name)}`, true);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          bar.style.width = `${Math.round((e.loaded / e.total) * 100)}%`;
+        }
+      };
+
+      xhr.onload = () => {
+        lbl.textContent = 'Upload File';
+        setTimeout(() => wrap.classList.add('hidden'), 800);
+        input.value = '';
+        try {
+          const data = JSON.parse(xhr.responseText);
+          if (data.success) {
+            document.getElementById('fw-url-input').value = data.ftpUrl || data.httpUrl;
+            showFwFeedback(`Uploaded ${data.fileName}`);
+            loadFirmwareFiles();
+          } else {
+            showFwFeedback(data.error || 'Upload failed', true);
+          }
+        } catch (err) {
+          showFwFeedback('Upload error', true);
+        }
+      };
+
+      xhr.onerror = () => {
+        lbl.textContent = 'Upload File';
+        wrap.classList.add('hidden');
+        showFwFeedback('Network error', true);
+      };
+
+      xhr.send(file);
+    }
+
+    async function deleteFirmwareFile(name) {
+      if (!confirm(`Delete ${name}?`)) return;
+      try {
+        await fetch(`/api/firmware/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        loadFirmwareFiles();
+      } catch (_e) {}
+    }
+
+    async function triggerFirmwareUpdate() {
+      const chargerId = document.getElementById('fw-charger-select')?.value;
+      const location = (document.getElementById('fw-url-input').value || '').trim();
+      const retries = Number(document.getElementById('fw-retries-input').value || 3);
+
+      if (!chargerId || !location) {
+        showFwFeedback('URL required', true);
+        return;
+      }
+      if (!confirm(`Update firmware on ${chargerId}?`)) return;
+
+      showFwFeedback('Sending...');
+      try {
+        const res = await fetch(`/api/chargers/${encodeURIComponent(chargerId)}/firmware`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ location, retries, retryInterval: 60 }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showFwFeedback(`Dispatched to ${chargerId}`);
+          fetchChargers();
+        } else {
+          showFwFeedback(data.error || 'Failed', true);
+        }
+      } catch (err) {
+        showFwFeedback(err.message, true);
+      }
+    }
+
+    /* =========================================================
+       VIEW 4: LOGS (LIVE SSE + DIAGNOSTICS ARCHIVES)
+       ========================================================= */
+    function reconnectLogStream() {
+      if (logEventSource) {
+        logEventSource.close();
+        logEventSource = null;
+      }
+      const target = document.getElementById('log-stream-charger')?.value || 'ALL';
+      const dot = document.getElementById('sse-dot');
+      liveLogLines = [];
+      renderLiveLogLines();
+
+      logEventSource = new EventSource(`/api/diagnostics/stream?charger=${encodeURIComponent(target)}`);
+      logEventSource.onopen = () => {
+        dot.className = 'h-2 w-2 rounded-full bg-[#10B981]';
+      };
+      logEventSource.onmessage = (ev) => {
+        if (streamPaused) return;
+        try {
+          const d = JSON.parse(ev.data);
+          if (d.text) {
+            liveLogLines.push(d.text);
+            if (liveLogLines.length > 400) liveLogLines.shift();
+            renderLiveLogLines();
+          }
+        } catch (_e) {}
+      };
+      logEventSource.onerror = () => {
+        dot.className = 'h-2 w-2 rounded-full bg-[#F59E0B]';
+      };
+    }
+
+    function renderLiveLogLines() {
+      const box = document.getElementById('live-log-console');
+      const q = (document.getElementById('log-stream-filter')?.value || '').trim().toLowerCase();
+      const lines = q ? liveLogLines.filter(l => l.toLowerCase().includes(q)) : liveLogLines;
+
+      if (!lines.length) {
+        box.innerHTML = `<div class="text-[#737373]">Waiting...</div>`;
+        return;
+      }
+
+      box.innerHTML = lines.map(line => {
+        let cls = 'text-[#E5E5E5]';
+        if (line.includes('<-')) cls = 'text-[#34D399]';
+        else if (line.includes('->')) cls = 'text-[#60A5FA]';
+        else if (line.toLowerCase().includes('error') || line.toLowerCase().includes('fault')) cls = 'text-[#F87171]';
+        return `<div class="${cls} break-all">${escapeHtml(line)}</div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function togglePauseStream() {
+      streamPaused = !streamPaused;
+      document.getElementById('btn-pause-stream').textContent = streamPaused ? 'Resume' : 'Pause';
+    }
+
+    function clearLiveLogs() {
+      liveLogLines = [];
+      renderLiveLogLines();
+    }
+
+    function downloadLiveStreamTxt() {
+      const target = document.getElementById('log-stream-charger')?.value || 'all';
+      window.location.href = `/api/diagnostics/live-download?charger=${encodeURIComponent(target)}`;
+    }
+
+    function setDiagHours(h) {
+      diagHoursBack = h;
+      document.querySelectorAll('.dh-btn').forEach(b => {
+        b.className = 'dh-btn px-2 py-1 rounded text-[11px] font-semibold text-[#737373]';
+      });
+      const active = document.getElementById(`dh-${h}`);
+      if (active) active.className = 'dh-btn px-2 py-1 rounded text-[11px] font-semibold bg-white text-[#111111]';
+    }
+
+    async function loadDiagnosticsStatusAndFiles() {
+      const tbody = document.getElementById('diag-files-tbody');
+      try {
+        const res = await fetch('/api/diagnostics/status');
+        const data = await res.json();
+        if (!data.success) return;
+
+        // Show latest upload status if any charger is uploading
+        const statuses = Object.entries(data.statuses || {})
+          .filter(([, s]) => s.diagnosticsStatus)
+          .map(([id, s]) => `${id}: ${s.diagnosticsStatus}`);
+        document.getElementById('diag-status-badge').textContent = statuses.join(' · ');
+
+        const files = data.files || [];
+        if (!files.length) {
+          tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-[#A3A3A3]">None</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = files.map(f => {
+          const name = f.name || f.fileName;
+          const kb = f.sizeKB ?? (f.sizeBytes ? (f.sizeBytes / 1024).toFixed(1) : '--');
+          const time = f.modifiedAt ? new Date(f.modifiedAt).toLocaleString() : '--';
+          const isArchive = name.endsWith('.tar.bz2') || name.endsWith('.tbz2') || name.endsWith('.tar.gz');
+
+          return `
+            <tr class="hover:bg-[#F5F5F5] transition">
+              <td class="p-3.5 font-semibold mono">${escapeHtml(name)}</td>
+              <td class="p-3.5 text-[#737373] tabular">${kb} KB</td>
+              <td class="p-3.5 text-[#737373] whitespace-nowrap">${escapeHtml(time)}</td>
+              <td class="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                <button onclick="openArchiveModal('${escapeHtml(name)}')" class="px-2.5 py-1.5 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] font-semibold">
+                  View
+                </button>
+                ${isArchive ? `
+                  <a href="/api/diagnostics/extract-file/${encodeURIComponent(name)}/ccs_evse.log" class="inline-block px-2.5 py-1.5 rounded-lg bg-[#0095F6] text-white font-semibold">
+                    ccs_evse.log
+                  </a>
+                ` : ''}
+                <a href="/api/diagnostics/download/${encodeURIComponent(name)}" class="inline-block px-2.5 py-1.5 rounded-lg bg-[#111111] text-white font-semibold">
+                  Archive
+                </a>
+                <button onclick="deleteDiagFile('${escapeHtml(name)}')" class="px-2.5 py-1.5 rounded-lg bg-[#FEF2F2] text-[#EF4444] font-semibold">
+                  ✕
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (_e) {}
+    }
+
+    async function requestChargerDiagnostics() {
+      const target = document.getElementById('diag-charger-select')?.value || 'ALL';
+      const badge = document.getElementById('diag-status-badge');
+      badge.textContent = 'Requesting...';
+
+      try {
+        const body = { hoursBack: diagHoursBack };
+        if (target !== 'ALL') body.chargerIds = [target];
+
+        const res = await fetch('/api/diagnostics/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (data.success) {
+          const okList = (data.results || []).map(r => `${r.chargePointId}: ${r.success ? (r.fileName || 'Requested') : r.error}`);
+          badge.textContent = okList.join(' · ') || 'Requested';
+          setTimeout(loadDiagnosticsStatusAndFiles, 4000);
+        } else {
+          badge.textContent = data.error || 'Failed';
+        }
+      } catch (err) {
+        badge.textContent = err.message;
+      }
+    }
+
+    async function syncFtpDiagnostics() {
+      const badge = document.getElementById('diag-status-badge');
+      badge.textContent = 'Syncing...';
+      try {
+        const res = await fetch('/api/diagnostics/sync', { method: 'POST' });
+        const data = await res.json();
+        badge.textContent = data.syncResult?.message || 'Synced';
+        loadDiagnosticsStatusAndFiles();
+      } catch (err) {
+        badge.textContent = err.message;
+      }
+    }
+
+    async function deleteDiagFile(name) {
+      if (!confirm(`Delete ${name}?`)) return;
+      try {
+        await fetch(`/api/diagnostics/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        loadDiagnosticsStatusAndFiles();
+      } catch (_e) {}
+    }
+
+    /* ----- Archive Subfile Inspector Modal ----- */
+    async function openArchiveModal(fileName) {
+      currentArchiveName = fileName;
+      document.getElementById('arch-modal-title').textContent = fileName;
+      document.getElementById('arch-content-pre').textContent = '...';
+      document.getElementById('arch-line-filter').value = '';
+
+      const modal = document.getElementById('archive-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      try {
+        const res = await fetch(`/api/diagnostics/inspect/${encodeURIComponent(fileName)}`);
+        const data = await res.json();
+        if (data.success) {
+          const sel = document.getElementById('arch-subfile-select');
+          sel.innerHTML = (data.files || []).map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
+          if (data.currentFile) sel.value = data.currentFile;
+          currentArchiveRawContent = data.content || '';
+          updateArchiveSubfileDownloadLink();
+          renderArchiveContent();
+        } else {
+          document.getElementById('arch-content-pre').textContent = data.error || 'Error';
+        }
+      } catch (err) {
+        document.getElementById('arch-content-pre').textContent = err.message;
+      }
+    }
+
+    async function inspectArchiveSubfile() {
+      const sub = document.getElementById('arch-subfile-select').value;
+      if (!currentArchiveName || !sub) return;
+      document.getElementById('arch-content-pre').textContent = '...';
+      updateArchiveSubfileDownloadLink();
+      try {
+        const res = await fetch(`/api/diagnostics/inspect/${encodeURIComponent(currentArchiveName)}?subfile=${encodeURIComponent(sub)}`);
+        const data = await res.json();
+        currentArchiveRawContent = data.content || '';
+        renderArchiveContent();
+      } catch (err) {
+        document.getElementById('arch-content-pre').textContent = err.message;
+      }
+    }
+
+    function updateArchiveSubfileDownloadLink() {
+      const sub = document.getElementById('arch-subfile-select').value || 'ccs_evse.log';
+      const dl = document.getElementById('arch-subfile-dl');
+      if (currentArchiveName.endsWith('.tar.bz2') || currentArchiveName.endsWith('.tbz2') || currentArchiveName.endsWith('.tar.gz')) {
+        dl.href = `/api/diagnostics/extract-file/${encodeURIComponent(currentArchiveName)}/${encodeURIComponent(sub)}`;
+      } else {
+        dl.href = `/api/diagnostics/download/${encodeURIComponent(currentArchiveName)}`;
+      }
+    }
+
+    function renderArchiveContent() {
+      const q = (document.getElementById('arch-line-filter').value || '').trim().toLowerCase();
+      const pre = document.getElementById('arch-content-pre');
+      if (!q) {
+        pre.textContent = currentArchiveRawContent || 'Empty';
+        return;
+      }
+      const filtered = (currentArchiveRawContent || '')
+        .split('\n')
+        .filter(l => l.toLowerCase().includes(q))
+        .join('\n');
+      pre.textContent = filtered || 'No match';
+    }
+
+    function closeArchiveModal() {
+      const modal = document.getElementById('archive-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /* =========================================================
+       PREVIEW SIMULATOR
+       ========================================================= */
     function openSimulatorModal() {
       document.getElementById('sim-modal').classList.remove('hidden');
       document.getElementById('sim-modal').classList.add('flex');
@@ -715,7 +1913,7 @@
         isSimulating = false;
         simOverrides = null;
         closeSimulatorModal();
-        fetchChargers(true);
+        fetchChargers();
         return;
       }
 
@@ -752,10 +1950,16 @@
       updateCounts();
     }
 
+    // Boot
     fetchChargers();
+    fetchSystemMetrics();
     setInterval(() => {
       if (!isSimulating) fetchChargers();
-    }, 2500);
+    }, 3000);
+    setInterval(() => {
+      fetchSystemMetrics();
+      if (activeMainView === 'logs') loadDiagnosticsStatusAndFiles();
+    }, 8000);
   </script>
 </body>
 </html>

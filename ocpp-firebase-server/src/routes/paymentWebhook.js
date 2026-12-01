@@ -4,7 +4,7 @@ import { ocppServer } from "../ocpp/OCPPServer.js";
 import { updateTransactionPayment, getChargerLiveState, getLocalServerTransactions } from "../services/firebaseSync.js";
 import { db, rtdb } from "../config/firebase.js";
 import { collection, getDocs, doc, getDoc, setDoc, query, orderBy, limit } from "firebase/firestore";
-import { ref, get, set } from "firebase/database";
+import { ref, get, set, update } from "firebase/database";
 import { getKarachiIso, getKarachiDateString, getClockStatus, syncTrueInternetTime } from "../utils/time.js";
 
 export const apiRouter = express.Router();
@@ -469,7 +469,8 @@ apiRouter.get("/chargers", async (_req, res) => {
         if (liveSnap.exists()) live = liveSnap.val() || {};
       } catch (_e) {}
 
-      const isConnectedToWs = ocppConnected.some((c) => c.chargePointId.toLowerCase() === id.toLowerCase());
+      const wsClient = ocppConnected.find((c) => c.chargePointId.toLowerCase() === id.toLowerCase());
+      const isConnectedToWs = Boolean(wsClient);
       const lastHb = live.lastHeartbeat || data.lastHeartbeat;
       const elapsedMs = lastHb ? (Date.now() - new Date(lastHb).getTime()) : null;
       // Strictly require active WebSocket connection, or non-negative heartbeat within 60 seconds
@@ -488,6 +489,14 @@ apiRouter.get("/chargers", async (_req, res) => {
         chargePointId: id,
         name: data.name || id.toUpperCase(),
         model: data.model || `${images.category} DC Charger`,
+        hardwareModel: data.hardwareModel || "DC_EVSE",
+        firmwareVersion: data.firmwareVersion || live.firmwareVersion || "--",
+        lastBootAt: data.lastBootAt || null,
+        clientIp: wsClient?.clientIp || null,
+        firmwareStatus: live.firmwareStatus || null,
+        firmwareStatusUpdatedAt: live.firmwareStatusUpdatedAt || null,
+        diagnosticsStatus: live.diagnosticsStatus || null,
+        diagnosticsStatusUpdatedAt: live.diagnosticsStatusUpdatedAt || null,
         vendor: data.vendor || "TeslaCharge",
         tariffRate: data.tariffRate || 125,
         currency: data.currency || "PKR",
@@ -529,6 +538,65 @@ apiRouter.get("/chargers", async (_req, res) => {
     return res.json({ success: true, count: result.length, chargers: result });
   } catch (err) {
     console.error("[API Error] /api/chargers:", err.message);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * GET /api/history
+ * Returns unified session history across all chargers (Firestore + local backup)
+ */
+apiRouter.get("/history", async (req, res) => {
+  try {
+    const filterCharger = req.query.charger ? String(req.query.charger).trim().toLowerCase() : "";
+    const txMap = new Map();
+
+    // 1. Local disk backup
+    const localTx = getLocalServerTransactions();
+    for (const tx of localTx) {
+      const key = String(tx.transactionId || tx.id || "");
+      if (key) txMap.set(key, tx);
+    }
+
+    // 2. Firestore transactions
+    try {
+      const q = query(collection(db, "transactions"), orderBy("startTime", "desc"), limit(200));
+      const snap = await getDocs(q);
+      snap.docs.forEach((d) => {
+        const data = { id: d.id, ...d.data() };
+        const key = String(data.transactionId || d.id);
+        txMap.set(key, { ...(txMap.get(key) || {}), ...data });
+      });
+    } catch (_fbErr) {}
+
+    let history = Array.from(txMap.values())
+      .filter((tx) => {
+        if (filterCharger && filterCharger !== "all") {
+          const cp = String(tx.chargePointId || "charger1").toLowerCase();
+          if (cp !== filterCharger) return false;
+        }
+        const kwh = Number(tx.energyDeliveredKwh || (tx.energyDeliveredWh ? tx.energyDeliveredWh / 1000 : 0));
+        return kwh > 0;
+      })
+      .sort((a, b) => new Date(b.startTime || 0).getTime() - new Date(a.startTime || 0).getTime());
+
+    let totalKwh = 0;
+    let totalRevenuePkr = 0;
+    history.forEach((tx) => {
+      const kwh = Number(tx.energyDeliveredKwh || (tx.energyDeliveredWh ? tx.energyDeliveredWh / 1000 : 0));
+      const cost = Number(tx.cost || kwh * (tx.tariffRate || 125));
+      totalKwh += kwh;
+      totalRevenuePkr += cost;
+    });
+
+    return res.json({
+      success: true,
+      count: history.length,
+      totalKwh: Number(totalKwh.toFixed(2)),
+      totalRevenuePkr: Math.round(totalRevenuePkr),
+      transactions: history,
+    });
+  } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
 });
@@ -1183,6 +1251,8 @@ apiRouter.get("/diagnostics/status", async (_req, res) => {
         statuses[c.chargePointId] = {
           diagnosticsStatus: v.diagnosticsStatus || null,
           updatedAt: v.diagnosticsStatusUpdatedAt || null,
+          firmwareStatus: v.firmwareStatus || null,
+          firmwareUpdatedAt: v.firmwareStatusUpdatedAt || null,
           clientIp: c.clientIp || "unknown",
           connectedAt: c.connectedAt,
           hardwareModel: v?.charger?.hardwareModel || "DC_EVSE 240kW",
@@ -1309,6 +1379,178 @@ apiRouter.post("/om/raw", async (req, res) => {
     });
   }
 });
+
+/**
+ * 15. Firmware OTA Package Hosting & OCPP 1.6 UpdateFirmware API Suite
+ */
+async function getFirmwareDir() {
+  const pathMod = await import("path");
+  const fsMod = await import("fs");
+  const { fileURLToPath } = await import("url");
+  const __dirname = pathMod.default.dirname(fileURLToPath(import.meta.url));
+  const dir = pathMod.default.join(__dirname, "..", "public", "firmware");
+  if (!fsMod.default.existsSync(dir)) {
+    fsMod.default.mkdirSync(dir, { recursive: true });
+  }
+  return dir;
+}
+
+apiRouter.get("/firmware/files", async (req, res) => {
+  try {
+    const pathMod = await import("path");
+    const fsMod = await import("fs");
+    const { getPublicFtpUrl } = await import("../services/ftpDiagnosticsServer.js");
+    const fwDir = await getFirmwareDir();
+    const host = req.headers.host || "tesla-charge.online";
+    const ftpBase = getPublicFtpUrl() || "";
+
+    const files = fsMod.default
+      .readdirSync(fwDir)
+      .filter((f) => !f.startsWith("."))
+      .map((f) => {
+        const full = pathMod.default.join(fwDir, f);
+        const st = fsMod.default.statSync(full);
+        if (!st.isFile()) return null;
+        return {
+          name: f,
+          sizeBytes: st.size,
+          sizeKB: Number((st.size / 1024).toFixed(1)),
+          modifiedAt: st.mtime.toISOString(),
+          httpUrl: `http://${host}/firmware/${encodeURIComponent(f)}`,
+          httpsUrl: `https://${host}/firmware/${encodeURIComponent(f)}`,
+          ftpUrl: ftpBase ? `${ftpBase.replace(/\/$/, "")}/${f}` : null,
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime());
+
+    return res.json({ success: true, count: files.length, ftpBaseUrl: ftpBase, files });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+const handleFirmwareUpload = async (req, res) => {
+  try {
+    const pathMod = await import("path");
+    const fsMod = await import("fs");
+    const fwDir = await getFirmwareDir();
+    const rawName = req.params.fileName || req.query.file || `firmware_${Date.now()}.bin`;
+    const safeName = pathMod.default.basename(String(rawName)).replace(/[^a-zA-Z0-9._-]/g, "_");
+    const destPath = pathMod.default.join(fwDir, safeName);
+    const writeStream = fsMod.default.createWriteStream(destPath);
+    let totalBytes = 0;
+
+    req.on("data", (chunk) => {
+      totalBytes += chunk.length;
+    });
+    req.pipe(writeStream);
+
+    writeStream.on("finish", async () => {
+      const host = req.headers.host || "tesla-charge.online";
+      const httpUrl = `http://${host}/firmware/${encodeURIComponent(safeName)}`;
+      const httpsUrl = `https://${host}/firmware/${encodeURIComponent(safeName)}`;
+      let ftpUrl = null;
+
+      // Optional mirror to configured FTP server so both HTTP and FTP UpdateFirmware work
+      if (process.env.FTP_PUBLIC_URL) {
+        try {
+          const { exec } = await import("child_process");
+          const { promisify } = await import("util");
+          const execAsync = promisify(exec);
+          const parsed = new URL(process.env.FTP_PUBLIC_URL);
+          const user = decodeURIComponent(parsed.username || "");
+          const pass = decodeURIComponent(parsed.password || "");
+          const ftpHost = parsed.hostname;
+          const port = parsed.port || "21";
+          const remotePath = (parsed.pathname || "/htdocs/").replace(/^\/|\/$/g, "");
+          const py = `
+import ftplib
+ftp = ftplib.FTP(timeout=25)
+ftp.connect("${ftpHost}", int("${port}"))
+ftp.login("${user}", "${pass}")
+if "${remotePath}":
+    ftp.cwd("${remotePath}")
+with open("${destPath}", "rb") as f:
+    ftp.storbinary("STOR ${safeName}", f)
+ftp.quit()
+`;
+          await execAsync(`python3 -c '${py.replace(/'/g, "'\\''")}'`, { timeout: 40000 });
+          ftpUrl = `${process.env.FTP_PUBLIC_URL.replace(/\/$/, "")}/${safeName}`;
+        } catch (_ftpErr) {}
+      }
+
+      ocppServer.log(`[Firmware Host] Uploaded firmware package: ${safeName} (${totalBytes} bytes)`);
+      return res.json({
+        success: true,
+        fileName: safeName,
+        sizeBytes: totalBytes,
+        sizeKB: Number((totalBytes / 1024).toFixed(1)),
+        httpUrl,
+        httpsUrl,
+        ftpUrl,
+      });
+    });
+
+    writeStream.on("error", (err) => {
+      return res.status(500).json({ success: false, error: err.message });
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+apiRouter.post("/firmware/upload/:fileName?", handleFirmwareUpload);
+apiRouter.put("/firmware/upload/:fileName?", handleFirmwareUpload);
+
+apiRouter.delete("/firmware/files/:fileName", async (req, res) => {
+  try {
+    const pathMod = await import("path");
+    const fsMod = await import("fs");
+    const fwDir = await getFirmwareDir();
+    const safeName = pathMod.default.basename(req.params.fileName || "");
+    const fullPath = pathMod.default.join(fwDir, safeName);
+    if (fsMod.default.existsSync(fullPath)) {
+      fsMod.default.unlinkSync(fullPath);
+      return res.json({ success: true, deleted: safeName });
+    }
+    return res.status(404).json({ success: false, error: "File not found" });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+apiRouter.post("/chargers/:chargePointId/firmware", async (req, res) => {
+  const { chargePointId } = req.params;
+  const cleanId = String(chargePointId || "").trim().toLowerCase();
+  const { location, retrieveDate, retries = 3, retryInterval = 60 } = req.body || {};
+
+  if (!location || !String(location).trim()) {
+    return res.status(400).json({ success: false, error: "Firmware URL required" });
+  }
+
+  try {
+    try {
+      await update(ref(rtdb, `live/${cleanId}`), {
+        firmwareStatus: "Dispatched",
+        firmwareStatusUpdatedAt: getKarachiIso(),
+        lastFirmwareLocation: String(location).trim(),
+      });
+    } catch (_e) {}
+
+    const payload = {
+      location: String(location).trim(),
+      retrieveDate: retrieveDate || new Date().toISOString(),
+      retries: Number(retries),
+      retryInterval: Number(retryInterval),
+    };
+    const result = await ocppServer.sendCall(cleanId, "UpdateFirmware", payload);
+    return res.json({ success: true, chargePointId: cleanId, payload, result });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 
 
 

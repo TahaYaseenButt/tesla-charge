@@ -40,6 +40,8 @@ expo-env.d.ts
 # Large binaries & archives
 *.apk
 *.zip
+ocpp-firebase-server/src/public/firmware/
+production/server/src/public/firmware/
 
 # SQLite databases
 *.db
