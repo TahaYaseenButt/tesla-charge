@@ -971,9 +971,25 @@
         const isAnyCharging = isChargingA || isChargingB;
         const totalLivePower = (Number(power1) + (is30kW ? 0 : Number(power2))).toFixed(1);
 
+        const connSet = ['Charging', 'Preparing', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'];
+        const connA = isOnline && connSet.includes(status1);
+        const connB = isOnline && !is30kW && connSet.includes(status2);
+
         let modelImg = '/assets/images/models/charger_240kw.png';
-        if (is30kW) modelImg = '/assets/images/models/charger_30kw.png';
-        else if (c.powerRatingKw <= 80 || c.model?.includes('60')) modelImg = '/assets/images/models/charger_60kw.png';
+        if (is30kW) {
+          modelImg = connA ? '/assets/images/states/state_30kw_connected.png' : '/assets/images/models/charger_30kw.png';
+        } else if (c.powerRatingKw <= 80 || c.model?.includes('60')) {
+          if (connA && connB) modelImg = '/assets/images/states/state_both.png';
+          else if (connA) modelImg = '/assets/images/states/state_left.png';
+          else if (connB) modelImg = '/assets/images/states/state_right.png';
+          else modelImg = '/assets/images/models/charger_60kw.png';
+        } else {
+          if (connA && connB) modelImg = '/assets/images/states/state_240kw_both.png';
+          else if (connA) modelImg = '/assets/images/states/state_240kw_left.png';
+          else if (connB) modelImg = '/assets/images/states/state_240kw_right.png';
+          else modelImg = '/assets/images/models/charger_240kw.png';
+        }
+        modelImg += '?v=hd2';
 
         let heroTitle = isOnline ? 'Ready' : 'Offline';
         if (isAnyCharging) heroTitle = `${totalLivePower} kW`;
@@ -992,8 +1008,8 @@
                 </span>
               </div>
 
-              <div class="h-28 w-full flex items-center justify-center my-2 cursor-pointer ${isOnline ? '' : 'opacity-60'}" onclick="openStationModal('${escapeHtml(c.id)}', '${defaultTab}')">
-                <img src="${modelImg}" alt="${escapeHtml(c.model)}" class="max-h-full max-w-full object-contain" />
+              <div class="h-36 w-full flex items-center justify-center my-2 cursor-pointer ${isOnline ? '' : 'opacity-60'}" onclick="openStationModal('${escapeHtml(c.id)}', '${defaultTab}')">
+                <img src="${modelImg}" alt="${escapeHtml(c.model)}" decoding="async" class="max-h-full max-w-full object-contain" />
               </div>
 
               <div class="text-center my-3">
