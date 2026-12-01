@@ -1596,7 +1596,12 @@
     function parseFirmwareSubsystems(verStr) {
       const out = { ctrl: '--', ocpp: '--', ccs: '--', hmi: '--' };
       if (!verStr || verStr === '--' || verStr === 'Unknown') return out;
-      const parts = String(verStr).split(/[;,|\s]+/).filter(Boolean);
+      const raw = String(verStr).trim();
+      const dashParts = raw.split('-').map(s => s.trim()).filter(Boolean);
+      if (raw.startsWith('-') && dashParts.length >= 4) {
+        return { ctrl: dashParts[0], ocpp: dashParts[1], ccs: dashParts[2], hmi: dashParts[3] };
+      }
+      const parts = raw.split(/[;,|\s]+/).filter(Boolean);
       let matched = false;
       parts.forEach(p => {
         const [k, v] = p.split(/[:=]/);
