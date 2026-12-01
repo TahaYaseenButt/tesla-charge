@@ -440,100 +440,99 @@ function resolveChargerImages(modelStr, isConnectedA, isConnectedB) {
  */
 apiRouter.get("/chargers", async (_req, res) => {
   try {
-    const chargersSnap = await getDocs(collection(db, "chargers"));
+    const [chargersSnap, allLiveSnap] = await Promise.all([
+      getDocs(collection(db, "chargers")),
+      get(ref(rtdb, "live")).catch(() => null),
+    ]);
+    const allLive = allLiveSnap && allLiveSnap.exists() ? allLiveSnap.val() || {} : {};
     const ocppConnected = ocppServer.getConnectedChargers();
-    const result = [];
 
-    for (const d of chargersSnap.docs) {
-      const data = d.data();
-      const id = d.id;
+    const validDocs = chargersSnap.docs.filter(
+      (d) => !d.id.startsWith("stress_charger_") && !d.id.startsWith("traffic_check")
+    );
 
-      // Skip stress test dummy stations
-      if (id.startsWith("stress_charger_") || id.startsWith("traffic_check")) continue;
+    const result = await Promise.all(
+      validDocs.map(async (d) => {
+        const data = d.data();
+        const id = d.id;
 
-      // Fetch connectors
-      let c1 = null, c2 = null;
-      try {
-        const c1Snap = await getDoc(doc(db, "chargers", id, "connectors", "1"));
-        if (c1Snap.exists()) c1 = c1Snap.data();
-      } catch (_e) {}
-      try {
-        const c2Snap = await getDoc(doc(db, "chargers", id, "connectors", "2"));
-        if (c2Snap.exists()) c2 = c2Snap.data();
-      } catch (_e) {}
+        const [c1Snap, c2Snap] = await Promise.all([
+          getDoc(doc(db, "chargers", id, "connectors", "1")).catch(() => null),
+          getDoc(doc(db, "chargers", id, "connectors", "2")).catch(() => null),
+        ]);
+        const c1 = c1Snap && c1Snap.exists() ? c1Snap.data() : null;
+        const c2 = c2Snap && c2Snap.exists() ? c2Snap.data() : null;
+        const live = allLive[id] || allLive[id.toLowerCase()] || {};
 
-      // Fetch RTDB live snapshot if available
-      let live = {};
-      try {
-        const liveSnap = await get(ref(rtdb, `live/${id}`));
-        if (liveSnap.exists()) live = liveSnap.val() || {};
-      } catch (_e) {}
+        const wsClient = ocppConnected.find((c) => c.chargePointId.toLowerCase() === id.toLowerCase());
+        const isConnectedToWs = Boolean(wsClient);
+        const lastHb = live.lastHeartbeat || data.lastHeartbeat;
+        const elapsedMs = lastHb ? Date.now() - new Date(lastHb).getTime() : null;
+        const isOnline = Boolean(isConnectedToWs || (elapsedMs !== null && elapsedMs >= 0 && elapsedMs < 60000));
 
-      const wsClient = ocppConnected.find((c) => c.chargePointId.toLowerCase() === id.toLowerCase());
-      const isConnectedToWs = Boolean(wsClient);
-      const lastHb = live.lastHeartbeat || data.lastHeartbeat;
-      const elapsedMs = lastHb ? (Date.now() - new Date(lastHb).getTime()) : null;
-      // Strictly require active WebSocket connection, or non-negative heartbeat within 60 seconds
-      const isOnline = Boolean(isConnectedToWs || (elapsedMs !== null && elapsedMs >= 0 && elapsedMs < 60000));
+        const status1 = live?.connectors?.["1"]?.status || c1?.status || data.connector_1_status || "Available";
+        const status2 = live?.connectors?.["2"]?.status || c2?.status || data.connector_2_status || "Available";
 
-      const status1 = c1?.status || data.connector_1_status || "Available";
-      const status2 = c2?.status || data.connector_2_status || "Available";
+        const isConnectedA = ["Charging", "Preparing", "SuspendedEV", "SuspendedEVSE", "Finishing"].includes(status1);
+        const isConnectedB = ["Charging", "Preparing", "SuspendedEV", "SuspendedEVSE", "Finishing"].includes(status2);
 
-      const isConnectedA = ["Charging", "Preparing", "SuspendedEV", "SuspendedEVSE", "Finishing"].includes(status1);
-      const isConnectedB = ["Charging", "Preparing", "SuspendedEV", "SuspendedEVSE", "Finishing"].includes(status2);
+        const images = resolveChargerImages(data.model, isConnectedA, isConnectedB);
+        const t1 = live?.connectors?.["1"]?.telemetry || c1?.telemetry || {};
+        const t2 = live?.connectors?.["2"]?.telemetry || c2?.telemetry || {};
 
-      const images = resolveChargerImages(data.model, isConnectedA, isConnectedB);
-
-      result.push({
-        id,
-        chargePointId: id,
-        name: data.name || id.toUpperCase(),
-        model: data.model || `${images.category} DC Charger`,
-        hardwareModel: data.hardwareModel || "DC_EVSE",
-        firmwareVersion: data.firmwareVersion || live.firmwareVersion || "--",
-        lastBootAt: data.lastBootAt || null,
-        clientIp: wsClient?.clientIp || null,
-        firmwareStatus: live.firmwareStatus || null,
-        firmwareStatusUpdatedAt: live.firmwareStatusUpdatedAt || null,
-        diagnosticsStatus: live.diagnosticsStatus || null,
-        diagnosticsStatusUpdatedAt: live.diagnosticsStatusUpdatedAt || null,
-        vendor: data.vendor || "TeslaCharge",
-        tariffRate: data.tariffRate || 125,
-        currency: data.currency || "PKR",
-        location: data.location || "Central Station",
-        status: isOnline ? "Online" : "Offline",
-        isOnline,
-        lastHeartbeat: lastHb,
-        category: images.category,
-        powerRatingKw: data.powerRatingKw || images.powerKw,
-        modelImage: images.modelImage,
-        stateImage: images.stateImage,
-        connectors: {
-          "1": {
-            id: 1,
-            status: status1,
-            powerKw: c1?.telemetry?.powerKw || 0,
-            energyKwh: c1?.telemetry?.energyKwh || (c1?.telemetry?.energyWh ? c1.telemetry.energyWh / 1000 : 0),
-            voltage: c1?.telemetry?.voltage || 0,
-            current: c1?.telemetry?.currentL1 || 0,
-            soc: c1?.telemetry?.soc || null,
-            activeTx: c1?.activeTx || live?.activeTx?.["1"] || null,
+        return {
+          id,
+          chargePointId: id,
+          name: data.name || id.toUpperCase(),
+          model: data.model || `${images.category} DC Charger`,
+          hardwareModel: data.hardwareModel || "DC_EVSE",
+          firmwareVersion: data.firmwareVersion || live.firmwareVersion || "--",
+          lastBootAt: data.lastBootAt || null,
+          clientIp: wsClient?.clientIp || null,
+          firmwareStatus: live.firmwareStatus || null,
+          firmwareStatusUpdatedAt: live.firmwareStatusUpdatedAt || null,
+          diagnosticsStatus: live.diagnosticsStatus || null,
+          diagnosticsStatusUpdatedAt: live.diagnosticsStatusUpdatedAt || null,
+          vendor: data.vendor || "TeslaCharge",
+          tariffRate: data.tariffRate || 125,
+          currency: data.currency || "PKR",
+          location: data.location || "Central Station",
+          status: isOnline ? "Online" : "Offline",
+          isOnline,
+          lastHeartbeat: lastHb,
+          category: images.category,
+          powerRatingKw: data.powerRatingKw || images.powerKw,
+          modelImage: images.modelImage,
+          stateImage: images.stateImage,
+          connectors: {
+            "1": {
+              id: 1,
+              status: status1,
+              powerKw: t1.powerKw || 0,
+              energyKwh: t1.energyKwh || (t1.energyWh ? t1.energyWh / 1000 : 0),
+              voltage: t1.voltage || 0,
+              current: t1.currentL1 || 0,
+              soc: t1.soc || null,
+              activeTx: live?.activeTx?.["1"] || c1?.activeTx || null,
+            },
+            ...(images.is30kW
+              ? {}
+              : {
+                  "2": {
+                    id: 2,
+                    status: status2,
+                    powerKw: t2.powerKw || 0,
+                    energyKwh: t2.energyKwh || (t2.energyWh ? t2.energyWh / 1000 : 0),
+                    voltage: t2.voltage || 0,
+                    current: t2.currentL1 || 0,
+                    soc: t2.soc || null,
+                    activeTx: live?.activeTx?.["2"] || c2?.activeTx || null,
+                  },
+                }),
           },
-          ...(images.is30kW ? {} : {
-            "2": {
-              id: 2,
-              status: status2,
-              powerKw: c2?.telemetry?.powerKw || 0,
-              energyKwh: c2?.telemetry?.energyKwh || (c2?.telemetry?.energyWh ? c2.telemetry.energyWh / 1000 : 0),
-              voltage: c2?.telemetry?.voltage || 0,
-              current: c2?.telemetry?.currentL1 || 0,
-              soc: c2?.telemetry?.soc || null,
-              activeTx: c2?.activeTx || live?.activeTx?.["2"] || null,
-            }
-          }),
-        },
-      });
-    }
+        };
+      })
+    );
 
     return res.json({ success: true, count: result.length, chargers: result });
   } catch (err) {

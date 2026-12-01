@@ -21,6 +21,17 @@
       transition: border-color 0.15s ease;
     }
     .station-card:hover { border-color: #111111; }
+    .station-card.is-offline:hover { border-color: #D4D4D4; }
+    @keyframes skelShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .skel {
+      background: linear-gradient(90deg, #F0F0F0 25%, #E4E4E4 50%, #F0F0F0 75%);
+      background-size: 200% 100%;
+      animation: skelShimmer 1.3s ease-in-out infinite;
+      border-radius: 8px;
+    }
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #DBDBDB; border-radius: 4px; }
@@ -35,11 +46,11 @@
         <img src="/assets/images/brand-logo.png" alt="Logo" class="w-6 h-6 object-contain" onerror="this.src='/assets/images/icon.png'" />
         <span class="text-[18px] font-bold tracking-tight hidden sm:inline">Tesla Charge</span>
         <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F5F5F5] text-[#111111] tabular">
-          <span class="h-1.5 w-1.5 rounded-full bg-[#10B981]"></span>
-          <span id="hdr-fleet-pulse">0 / 0</span>
+          <span id="hdr-pulse-dot" class="h-1.5 w-1.5 rounded-full bg-[#D4D4D4]"></span>
+          <span id="hdr-fleet-pulse"><span class="skel inline-block w-8 h-3 align-middle"></span></span>
         </span>
         <span id="hdr-sys-pill" class="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#F5F5F5] text-[#737373] tabular">
-          CPU --% · RAM --%
+          <span class="skel inline-block w-24 h-3 align-middle"></span>
         </span>
       </div>
 
@@ -79,32 +90,32 @@
       <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-[#F5F5F5] rounded-xl p-4">
           <div class="text-xs font-medium text-[#737373]">Online</div>
-          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-active-stations">0 / 0</div>
+          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-active-stations"><div class="skel h-7 w-20 mt-0.5"></div></div>
         </div>
         <div class="bg-[#F5F5F5] rounded-xl p-4">
           <div class="text-xs font-medium text-[#737373]">Capacity</div>
-          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-capacity">0 kW</div>
+          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-capacity"><div class="skel h-7 w-24 mt-0.5"></div></div>
         </div>
         <div class="bg-[#F5F5F5] rounded-xl p-4">
           <div class="text-xs font-medium text-[#737373]">Energy</div>
-          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-energy">0.0 kWh</div>
+          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-energy"><div class="skel h-7 w-28 mt-0.5"></div></div>
         </div>
         <div class="bg-[#F5F5F5] rounded-xl p-4">
           <div class="text-xs font-medium text-[#737373]">Revenue</div>
-          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-revenue">0 PKR</div>
+          <div class="text-2xl font-bold tracking-tight tabular mt-1" id="stat-total-revenue"><div class="skel h-7 w-28 mt-0.5"></div></div>
         </div>
       </section>
 
       <section class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
           <button onclick="setFilter('all')" id="filter-all" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#111111] text-white">
-            All (<span id="cnt-all">0</span>)
+            All <span id="cnt-all" class="opacity-80"></span>
           </button>
           <button onclick="setFilter('online')" id="filter-online" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
-            Online (<span id="cnt-online">0</span>)
+            Online <span id="cnt-online" class="text-[#737373]"></span>
           </button>
           <button onclick="setFilter('offline')" id="filter-offline" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
-            Offline (<span id="cnt-offline">0</span>)
+            Offline <span id="cnt-offline" class="text-[#737373]"></span>
           </button>
           <button onclick="setFilter('240kw')" id="filter-240kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
             240 kW
@@ -129,6 +140,28 @@
       </section>
 
       <section id="chargers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-10">
+        <!-- Initial Skeleton Cards -->
+        <div class="border border-[#EBEBEB] rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between"><div class="skel h-4 w-24"></div><div class="skel h-5 w-14 rounded-full"></div></div>
+          <div class="skel h-28 w-28 mx-auto rounded-2xl"></div>
+          <div class="skel h-7 w-20 mx-auto"></div>
+          <div class="grid grid-cols-2 gap-2"><div class="skel h-14 rounded-xl"></div><div class="skel h-14 rounded-xl"></div></div>
+          <div class="flex gap-2"><div class="skel h-8 flex-1 rounded-lg"></div><div class="skel h-8 w-16 rounded-lg"></div><div class="skel h-8 w-16 rounded-lg"></div></div>
+        </div>
+        <div class="border border-[#EBEBEB] rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between"><div class="skel h-4 w-24"></div><div class="skel h-5 w-14 rounded-full"></div></div>
+          <div class="skel h-28 w-28 mx-auto rounded-2xl"></div>
+          <div class="skel h-7 w-20 mx-auto"></div>
+          <div class="grid grid-cols-2 gap-2"><div class="skel h-14 rounded-xl"></div><div class="skel h-14 rounded-xl"></div></div>
+          <div class="flex gap-2"><div class="skel h-8 flex-1 rounded-lg"></div><div class="skel h-8 w-16 rounded-lg"></div><div class="skel h-8 w-16 rounded-lg"></div></div>
+        </div>
+        <div class="hidden lg:block border border-[#EBEBEB] rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between"><div class="skel h-4 w-24"></div><div class="skel h-5 w-14 rounded-full"></div></div>
+          <div class="skel h-28 w-28 mx-auto rounded-2xl"></div>
+          <div class="skel h-7 w-20 mx-auto"></div>
+          <div class="grid grid-cols-2 gap-2"><div class="skel h-14 rounded-xl"></div><div class="skel h-14 rounded-xl"></div></div>
+          <div class="flex gap-2"><div class="skel h-8 flex-1 rounded-lg"></div><div class="skel h-8 w-16 rounded-lg"></div><div class="skel h-8 w-16 rounded-lg"></div></div>
+        </div>
       </section>
     </div>
 
@@ -327,7 +360,7 @@
       <section class="border border-[#EBEBEB] rounded-2xl overflow-hidden">
         <div class="p-4 border-b border-[#EBEBEB] flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-2">
-            <select id="diag-charger-select" class="bg-[#F5F5F5] rounded-lg px-3 py-1.5 text-xs font-semibold focus:outline-none">
+            <select id="diag-charger-select" onchange="syncDiagButtonState()" class="bg-[#F5F5F5] rounded-lg px-3 py-1.5 text-xs font-semibold focus:outline-none">
               <option value="ALL">All Online</option>
             </select>
 
@@ -628,12 +661,15 @@
         <button onclick="applySimPreset('both_charging')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Dual Charging</button>
         <button onclick="applySimPreset('gun_a_charging')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Single Charging</button>
         <button onclick="applySimPreset('vehicle_connected')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Plugged</button>
+        <button onclick="applySimPreset('offline')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Offline</button>
       </div>
     </div>
   </div>
 
   <script>
     let activeMainView = 'live';
+    let hasLoadedChargers = false;
+    let activeModalTab = 'controls';
     let chargers = [];
     let currentFilter = 'all';
     let searchQuery = '';
@@ -718,20 +754,41 @@
       if (activeMainView === 'logs') loadDiagnosticsStatusAndFiles();
     }
 
+    function renderSkeletonStationCards() {
+      const card = `
+        <div class="border border-[#EBEBEB] rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between"><div class="skel h-4 w-24"></div><div class="skel h-5 w-14 rounded-full"></div></div>
+          <div class="skel h-28 w-28 mx-auto rounded-2xl"></div>
+          <div class="skel h-7 w-20 mx-auto"></div>
+          <div class="grid grid-cols-2 gap-2"><div class="skel h-14 rounded-xl"></div><div class="skel h-14 rounded-xl"></div></div>
+          <div class="flex gap-2"><div class="skel h-8 flex-1 rounded-lg"></div><div class="skel h-8 w-16 rounded-lg"></div><div class="skel h-8 w-16 rounded-lg"></div></div>
+        </div>
+      `;
+      return card + card + `<div class="hidden lg:block">${card}</div>`;
+    }
+
+    function renderSkeletonRows(cols, count = 4) {
+      return Array.from({ length: count }).map(() => `
+        <tr>
+          ${Array.from({ length: cols }).map(() => `<td class="p-3.5"><div class="skel h-4 w-full max-w-[110px]"></div></td>`).join('')}
+        </tr>
+      `).join('');
+    }
+
     function populateChargerSelectors() {
       const ids = chargers.map(c => c.id);
 
-      // History filter
+      // History filter (all stations accessible offline or online)
       const histSel = document.getElementById('hist-charger-filter');
       const prevHist = histSel.value || 'all';
       histSel.innerHTML = `<option value="all">All Stations</option>` +
-        ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join('');
+        chargers.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.id)}${c.isOnline ? '' : ' (Offline)'}</option>`).join('');
       if ([...histSel.options].some(o => o.value === prevHist)) histSel.value = prevHist;
 
       // Firmware selector
       const fwSel = document.getElementById('fw-charger-select');
       const prevFw = fwSel.value;
-      fwSel.innerHTML = ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join('');
+      fwSel.innerHTML = chargers.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.id)}${c.isOnline ? '' : ' (Offline)'}</option>`).join('');
       if (prevFw && ids.includes(prevFw)) fwSel.value = prevFw;
 
       // Live stream selector
@@ -745,8 +802,9 @@
       const diagSel = document.getElementById('diag-charger-select');
       const prevDiag = diagSel.value || 'ALL';
       diagSel.innerHTML = `<option value="ALL">All Online</option>` +
-        ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join('');
+        chargers.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.id)}${c.isOnline ? '' : ' (Offline)'}</option>`).join('');
       if ([...diagSel.options].some(o => o.value === prevDiag)) diagSel.value = prevDiag;
+      syncDiagButtonState();
     }
 
     /* =========================================================
@@ -801,6 +859,7 @@
               }
               return c;
             });
+            hasLoadedChargers = true;
 
             renderChargersGrid();
             updateCounts();
@@ -845,18 +904,28 @@
     }
 
     function updateCounts() {
+      if (!hasLoadedChargers) return;
       const allCount = chargers.length;
       const onlineCount = chargers.filter(c => c.isOnline).length;
       const offlineCount = allCount - onlineCount;
 
-      document.getElementById('cnt-all').textContent = allCount;
-      document.getElementById('cnt-online').textContent = onlineCount;
-      document.getElementById('cnt-offline').textContent = offlineCount;
+      document.getElementById('cnt-all').textContent = `(${allCount})`;
+      document.getElementById('cnt-online').textContent = `(${onlineCount})`;
+      document.getElementById('cnt-offline').textContent = `(${offlineCount})`;
       document.getElementById('hdr-fleet-pulse').textContent = `${onlineCount} / ${allCount}`;
+      const pulseDot = document.getElementById('hdr-pulse-dot');
+      if (pulseDot) {
+        pulseDot.className = `h-1.5 w-1.5 rounded-full ${onlineCount > 0 ? 'bg-[#10B981]' : 'bg-[#A3A3A3]'}`;
+      }
     }
 
     function renderChargersGrid() {
       const container = document.getElementById('chargers-grid');
+      if (!hasLoadedChargers) {
+        container.innerHTML = renderSkeletonStationCards();
+        return;
+      }
+
       let filtered = chargers;
 
       if (currentFilter === 'online') filtered = filtered.filter(c => c.isOnline);
@@ -890,12 +959,12 @@
         const theme1 = getTheme(status1);
         const theme2 = getTheme(status2);
 
-        const power1 = Number(c1.powerKw || 0).toFixed(1);
-        const power2 = Number(c2.powerKw || 0).toFixed(1);
-        const energy1 = Number(c1.energyKwh || 0).toFixed(2);
-        const energy2 = Number(c2.energyKwh || 0).toFixed(2);
-        const soc1 = c1.soc;
-        const soc2 = c2.soc;
+        const power1 = isOnline ? Number(c1.powerKw || 0).toFixed(1) : '0.0';
+        const power2 = isOnline ? Number(c2.powerKw || 0).toFixed(1) : '0.0';
+        const energy1 = isOnline ? Number(c1.energyKwh || 0).toFixed(2) : '0.00';
+        const energy2 = isOnline ? Number(c2.energyKwh || 0).toFixed(2) : '0.00';
+        const soc1 = isOnline ? c1.soc : null;
+        const soc2 = isOnline ? c2.soc : null;
 
         const isChargingA = isOnline && status1 === 'Charging';
         const isChargingB = isOnline && !is30kW && status2 === 'Charging';
@@ -908,21 +977,22 @@
 
         let heroTitle = isOnline ? 'Ready' : 'Offline';
         if (isAnyCharging) heroTitle = `${totalLivePower} kW`;
+        const defaultTab = isOnline ? 'controls' : 'history';
 
         return `
-          <div class="station-card p-5 flex flex-col justify-between">
+          <div class="station-card ${isOnline ? '' : 'is-offline'} p-5 flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between gap-2 mb-3">
                 <div class="flex items-center gap-2">
                   <span class="h-2 w-2 rounded-full ${isOnline ? 'bg-[#10B981]' : 'bg-[#A3A3A3]'}"></span>
-                  <h3 class="text-[15px] font-bold">${escapeHtml(c.id)}</h3>
+                  <h3 class="text-[15px] font-bold ${isOnline ? 'text-[#111111]' : 'text-[#737373]'}">${escapeHtml(c.id)}</h3>
                 </div>
                 <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F5F5F5] text-[#737373]">
                   ${c.powerRatingKw || (is30kW ? 30 : 240)} kW
                 </span>
               </div>
 
-              <div class="h-28 w-full flex items-center justify-center my-2 cursor-pointer" onclick="openStationModal('${escapeHtml(c.id)}')">
+              <div class="h-28 w-full flex items-center justify-center my-2 cursor-pointer ${isOnline ? '' : 'opacity-60'}" onclick="openStationModal('${escapeHtml(c.id)}', '${defaultTab}')">
                 <img src="${modelImg}" alt="${escapeHtml(c.model)}" class="max-h-full max-w-full object-contain" />
               </div>
 
@@ -933,22 +1003,22 @@
               </div>
 
               ${is30kW ? `
-                <div class="bg-[#F5F5F5] rounded-xl p-3 mb-4 flex items-center justify-between">
+                <div class="bg-[#F5F5F5] rounded-xl p-3 mb-4 flex items-center justify-between ${isOnline ? '' : 'opacity-65'}">
                   <div class="flex items-center gap-2">
                     <span class="h-2 w-2 rounded-full" style="background-color: ${theme1.color};"></span>
                     <span class="text-xs font-semibold">Gun A · ${theme1.label}</span>
                   </div>
-                  <span class="text-xs font-bold tabular">${power1} kW · ${energy1} kWh</span>
+                  <span class="text-xs font-bold tabular ${isOnline ? '' : 'text-[#A3A3A3]'}">${isOnline ? `${power1} kW · ${energy1} kWh` : '--'}</span>
                 </div>
               ` : `
-                <div class="grid grid-cols-2 gap-2 mb-4">
+                <div class="grid grid-cols-2 gap-2 mb-4 ${isOnline ? '' : 'opacity-65'}">
                   <div class="bg-[#F5F5F5] rounded-xl p-3">
                     <div class="flex items-center gap-1.5 mb-1">
                       <span class="h-1.5 w-1.5 rounded-full" style="background-color: ${theme1.color};"></span>
                       <span class="text-xs font-semibold">Gun A</span>
                       ${soc1 ? `<span class="ml-auto text-[11px] font-bold">${soc1}%</span>` : ''}
                     </div>
-                    <div class="text-xs font-bold tabular">${power1} kW · ${energy1} kWh</div>
+                    <div class="text-xs font-bold tabular ${isOnline ? '' : 'text-[#A3A3A3]'}">${isOnline ? `${power1} kW · ${energy1} kWh` : 'Offline'}</div>
                   </div>
                   <div class="bg-[#F5F5F5] rounded-xl p-3">
                     <div class="flex items-center gap-1.5 mb-1">
@@ -956,29 +1026,43 @@
                       <span class="text-xs font-semibold">Gun B</span>
                       ${soc2 ? `<span class="ml-auto text-[11px] font-bold">${soc2}%</span>` : ''}
                     </div>
-                    <div class="text-xs font-bold tabular">${power2} kW · ${energy2} kWh</div>
+                    <div class="text-xs font-bold tabular ${isOnline ? '' : 'text-[#A3A3A3]'}">${isOnline ? `${power2} kW · ${energy2} kWh` : 'Offline'}</div>
                   </div>
                 </div>
               `}
             </div>
 
-            <div class="flex items-center gap-2">
-              <button onclick="openStationModal('${escapeHtml(c.id)}')" class="flex-1 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
-                Control
-              </button>
-              ${isAnyCharging ? `
-                <button onclick="quickStopStation('${escapeHtml(c.id)}')" class="px-3.5 py-2 rounded-lg bg-[#EF4444] hover:opacity-90 text-white text-xs font-semibold transition">
-                  Stop
+            ${isOnline ? `
+              <div class="flex items-center gap-2">
+                <button onclick="openStationModal('${escapeHtml(c.id)}', 'controls')" class="flex-1 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
+                  Control
                 </button>
-              ` : `
-                <button onclick="quickStartStation('${escapeHtml(c.id)}')" class="px-3.5 py-2 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
+                ${isAnyCharging ? `
+                  <button onclick="quickStopStation('${escapeHtml(c.id)}')" class="px-3.5 py-2 rounded-lg bg-[#EF4444] hover:opacity-90 text-white text-xs font-semibold transition">
+                    Stop
+                  </button>
+                ` : `
+                  <button onclick="quickStartStation('${escapeHtml(c.id)}')" class="px-3.5 py-2 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
+                    Start
+                  </button>
+                `}
+                <button onclick="quickUnlockStation('${escapeHtml(c.id)}')" class="px-3 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
+                  Unlock
+                </button>
+              </div>
+            ` : `
+              <div class="flex items-center gap-2">
+                <button onclick="openStationModal('${escapeHtml(c.id)}', 'history')" class="flex-1 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
+                  History
+                </button>
+                <button disabled class="px-3.5 py-2 rounded-lg bg-[#F5F5F5] text-[#C7C7C7] text-xs font-semibold cursor-not-allowed select-none">
                   Start
                 </button>
-              `}
-              <button onclick="quickUnlockStation('${escapeHtml(c.id)}')" class="px-3 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
-                Unlock
-              </button>
-            </div>
+                <button disabled class="px-3 py-2 rounded-lg bg-[#F5F5F5] text-[#C7C7C7] text-xs font-semibold cursor-not-allowed select-none">
+                  Unlock
+                </button>
+              </div>
+            `}
           </div>
         `;
       }).join('');
@@ -987,25 +1071,21 @@
     /* =========================================================
        STATION CONTROL MODAL (Control / Telemetry / Config / History)
        ========================================================= */
-    function openStationModal(chargerId) {
+    function openStationModal(chargerId, initialTab = null) {
       const c = chargers.find(item => item.id.toLowerCase() === chargerId.toLowerCase());
       if (!c) return;
       selectedCharger = c;
       stationConfigKeys = [];
 
       document.getElementById('modal-title').textContent = c.id;
-      const badge = document.getElementById('modal-status-badge');
-      badge.textContent = c.isOnline ? 'Online' : 'Offline';
-      badge.className = `px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-        c.isOnline ? 'bg-[#ECFDF5] text-[#059669]' : 'bg-[#F5F5F5] text-[#737373]'
-      }`;
-
       document.getElementById('input-tariff-rate').value = c.tariffRate || 125;
       document.getElementById('input-power-limit').value = c.powerRatingKw || 240;
       document.getElementById('modal-action-status').classList.add('hidden');
       document.getElementById('cfg-list-box').innerHTML = `<div class="p-4 text-center text-[#A3A3A3]">Click Read Config</div>`;
 
-      setModalTab('controls');
+      syncModalOnlineState();
+      const targetTab = initialTab || (c.isOnline ? 'controls' : 'history');
+      setModalTab(c.isOnline ? targetTab : (targetTab === 'telemetry' ? 'telemetry' : 'history'));
       updateModalDetails();
       loadChargerHistory(c.id);
 
@@ -1021,11 +1101,53 @@
       selectedCharger = null;
     }
 
+    function syncModalOnlineState() {
+      if (!selectedCharger) return;
+      const isOnline = Boolean(selectedCharger.isOnline);
+      const badge = document.getElementById('modal-status-badge');
+      badge.textContent = isOnline ? 'Online' : 'Offline';
+      badge.className = `px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+        isOnline ? 'bg-[#ECFDF5] text-[#059669]' : 'bg-[#F5F5F5] text-[#737373]'
+      }`;
+
+      const ctrlTabBtn = document.getElementById('tab-btn-controls');
+      const cfgTabBtn = document.getElementById('tab-btn-config');
+      const ctrlPanel = document.getElementById('tab-controls');
+      const cfgPanel = document.getElementById('tab-config');
+
+      ctrlTabBtn.disabled = !isOnline;
+      cfgTabBtn.disabled = !isOnline;
+      ctrlTabBtn.textContent = isOnline ? 'Control' : 'Control (Offline)';
+      cfgTabBtn.textContent = isOnline ? 'Config' : 'Config (Offline)';
+
+      if (!isOnline) {
+        ctrlPanel.classList.add('opacity-40', 'pointer-events-none', 'select-none');
+        cfgPanel.classList.add('opacity-40', 'pointer-events-none', 'select-none');
+        if (activeModalTab === 'controls' || activeModalTab === 'config') {
+          setModalTab('history');
+        }
+      } else {
+        ctrlPanel.classList.remove('opacity-40', 'pointer-events-none', 'select-none');
+        cfgPanel.classList.remove('opacity-40', 'pointer-events-none', 'select-none');
+      }
+    }
+
     function setModalTab(tab) {
+      if (selectedCharger && !selectedCharger.isOnline && (tab === 'controls' || tab === 'config')) {
+        tab = 'history';
+      }
+      activeModalTab = tab;
+      const isOnline = Boolean(selectedCharger?.isOnline);
+
       ['controls', 'telemetry', 'config', 'history'].forEach(t => {
         const btn = document.getElementById(`tab-btn-${t}`);
         const panel = document.getElementById(`tab-${t}`);
-        if (t === tab) {
+        const isLocked = !isOnline && (t === 'controls' || t === 'config');
+
+        if (isLocked) {
+          btn.className = 'py-3 text-xs font-semibold border-b-2 border-transparent text-[#C7C7C7] cursor-not-allowed whitespace-nowrap';
+          panel.classList.add('hidden');
+        } else if (t === tab) {
           btn.className = 'py-3 text-xs font-bold border-b-2 border-[#111111] text-[#111111] whitespace-nowrap';
           panel.classList.remove('hidden');
         } else {
@@ -1033,7 +1155,8 @@
           panel.classList.add('hidden');
         }
       });
-      if (tab === 'config' && stationConfigKeys.length === 0) {
+
+      if (tab === 'config' && isOnline && stationConfigKeys.length === 0) {
         loadStationConfig();
       }
     }
@@ -1049,6 +1172,7 @@
 
     function updateModalDetails() {
       if (!selectedCharger) return;
+      syncModalOnlineState();
       const c1 = selectedCharger.connectors?.['1'] || {};
       const c2 = selectedCharger.connectors?.['2'] || {};
 
@@ -1069,7 +1193,7 @@
     }
 
     async function runStationAction(kind) {
-      if (!selectedCharger) return;
+      if (!selectedCharger || !selectedCharger.isOnline) return;
       const id = selectedCharger.id;
       const connectorId = Number(document.getElementById('modal-gun-select').value || 1);
       const idTag = document.getElementById('modal-idtag-input').value || 'ADMIN';
@@ -1139,7 +1263,7 @@
     }
 
     async function applyPowerLimitKw() {
-      if (!selectedCharger) return;
+      if (!selectedCharger || !selectedCharger.isOnline) return;
       const kw = Number(document.getElementById('input-power-limit').value);
       if (!kw || kw <= 0) return;
       const connectorId = Number(document.getElementById('modal-gun-select').value ?? 0);
@@ -1179,19 +1303,19 @@
     }
 
     async function setConnectorAvailability(type) {
-      if (!selectedCharger) return;
+      if (!selectedCharger || !selectedCharger.isOnline) return;
       const connectorId = Number(document.getElementById('modal-gun-select').value ?? 0);
       await sendCustomOcpp('ChangeAvailability', { connectorId, type });
     }
 
     async function triggerStationMeter() {
-      if (!selectedCharger) return;
+      if (!selectedCharger || !selectedCharger.isOnline) return;
       const connectorId = Number(document.getElementById('modal-gun-select').value || 1);
       await sendCustomOcpp('TriggerMessage', { requestedMessage: 'MeterValues', connectorId });
     }
 
     async function sendCustomOcpp(action, payload) {
-      if (!selectedCharger) return;
+      if (!selectedCharger || !selectedCharger.isOnline) return;
       showModalStatus('...');
       try {
         const res = await fetch(`/api/chargers/${selectedCharger.id}/command`, {
@@ -1211,6 +1335,8 @@
     }
 
     async function quickStartStation(id) {
+      const c = chargers.find(x => x.id.toLowerCase() === id.toLowerCase());
+      if (!c || !c.isOnline) return;
       try {
         const res = await fetch(`/api/chargers/${id}/start`, {
           method: 'POST',
@@ -1226,6 +1352,8 @@
     }
 
     async function quickStopStation(id) {
+      const c = chargers.find(x => x.id.toLowerCase() === id.toLowerCase());
+      if (!c || !c.isOnline) return;
       try {
         const res = await fetch(`/api/chargers/${id}/stop`, {
           method: 'POST',
@@ -1241,6 +1369,8 @@
     }
 
     async function quickUnlockStation(id) {
+      const c = chargers.find(x => x.id.toLowerCase() === id.toLowerCase());
+      if (!c || !c.isOnline) return;
       try {
         const res = await fetch(`/api/chargers/${id}/unlock`, {
           method: 'POST',
@@ -1256,9 +1386,9 @@
 
     /* ----- OCPP Configuration Editor ----- */
     async function loadStationConfig() {
-      if (!selectedCharger) return;
+      if (!selectedCharger || !selectedCharger.isOnline) return;
       const box = document.getElementById('cfg-list-box');
-      box.innerHTML = `<div class="p-4 text-center text-[#A3A3A3]">...</div>`;
+      box.innerHTML = `<div class="p-4 space-y-2.5"><div class="skel h-5 w-full"></div><div class="skel h-5 w-full"></div><div class="skel h-5 w-full"></div></div>`;
       try {
         const res = await fetch(`/api/chargers/${selectedCharger.id}/config`);
         const data = await res.json();
@@ -1301,12 +1431,13 @@
     }
 
     async function updateConfigKey(key, inputId) {
-      if (!selectedCharger) return;
+      if (!selectedCharger || !selectedCharger.isOnline) return;
       const value = document.getElementById(inputId)?.value ?? '';
       await pushConfigKeyValue(key, value);
     }
 
     async function saveCustomConfigKey() {
+      if (!selectedCharger || !selectedCharger.isOnline) return;
       const key = (document.getElementById('cfg-custom-key').value || '').trim();
       const value = document.getElementById('cfg-custom-val').value ?? '';
       if (!key) return;
@@ -1314,7 +1445,7 @@
     }
 
     async function pushConfigKeyValue(key, value) {
-      if (!selectedCharger) return;
+      if (!selectedCharger || !selectedCharger.isOnline) return;
       try {
         const res = await fetch(`/api/chargers/${selectedCharger.id}/config`, {
           method: 'POST',
@@ -1331,7 +1462,7 @@
 
     async function loadChargerHistory(chargerId) {
       const tbody = document.getElementById('modal-history-tbody');
-      tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-[#A3A3A3]">...</td></tr>';
+      tbody.innerHTML = renderSkeletonRows(6, 4);
 
       try {
         const res = await fetch(`/api/chargers/${chargerId}/history`);
@@ -1372,7 +1503,7 @@
     async function loadAllHistory() {
       const charger = document.getElementById('hist-charger-filter')?.value || 'all';
       const tbody = document.getElementById('all-history-tbody');
-      tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-[#A3A3A3]">...</td></tr>`;
+      if (!allHistoryItems.length) tbody.innerHTML = renderSkeletonRows(8, 6);
 
       try {
         const res = await fetch(`/api/history?charger=${encodeURIComponent(charger)}`);
@@ -1505,6 +1636,15 @@
       document.getElementById('fw-ver-ocpp').textContent = subs.ocpp;
       document.getElementById('fw-ver-ccs').textContent = subs.ccs;
       document.getElementById('fw-ver-hmi').textContent = subs.hmi;
+
+      const btnUpdate = document.getElementById('btn-fw-update');
+      if (btnUpdate) {
+        btnUpdate.disabled = !c.isOnline;
+        btnUpdate.textContent = c.isOnline ? 'Update' : 'Offline';
+        btnUpdate.className = c.isOnline
+          ? 'sm:col-span-2 py-2.5 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition'
+          : 'sm:col-span-2 py-2.5 rounded-lg bg-[#F5F5F5] text-[#C7C7C7] text-xs font-semibold cursor-not-allowed select-none';
+      }
     }
 
     function showFwFeedback(msg, isErr = false) {
@@ -1518,6 +1658,7 @@
 
     async function loadFirmwareFiles() {
       const tbody = document.getElementById('fw-files-tbody');
+      if (!tbody.innerHTML.trim()) tbody.innerHTML = renderSkeletonRows(4, 3);
       try {
         const res = await fetch('/api/firmware/files');
         const data = await res.json();
@@ -1616,6 +1757,11 @@
 
     async function triggerFirmwareUpdate() {
       const chargerId = document.getElementById('fw-charger-select')?.value;
+      const targetCharger = chargers.find(c => c.id === chargerId);
+      if (!targetCharger || !targetCharger.isOnline) {
+        showFwFeedback('Station offline', true);
+        return;
+      }
       const location = (document.getElementById('fw-url-input').value || '').trim();
       const retries = Number(document.getElementById('fw-retries-input').value || 3);
 
@@ -1723,6 +1869,7 @@
 
     async function loadDiagnosticsStatusAndFiles() {
       const tbody = document.getElementById('diag-files-tbody');
+      if (!tbody.innerHTML.trim()) tbody.innerHTML = renderSkeletonRows(4, 4);
       try {
         const res = await fetch('/api/diagnostics/status');
         const data = await res.json();
@@ -1773,8 +1920,31 @@
       } catch (_e) {}
     }
 
+    function syncDiagButtonState() {
+      const target = document.getElementById('diag-charger-select')?.value || 'ALL';
+      const btn = document.getElementById('btn-req-diag');
+      if (!btn) return;
+      let canPull = false;
+      if (target === 'ALL') {
+        canPull = chargers.some(c => c.isOnline);
+      } else {
+        const c = chargers.find(x => x.id === target);
+        canPull = Boolean(c && c.isOnline);
+      }
+      btn.disabled = !canPull;
+      btn.textContent = canPull ? 'Pull Logs' : 'Offline';
+      btn.className = canPull
+        ? 'px-3.5 py-1.5 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition'
+        : 'px-3.5 py-1.5 rounded-lg bg-[#F5F5F5] text-[#C7C7C7] text-xs font-semibold cursor-not-allowed select-none';
+    }
+
     async function requestChargerDiagnostics() {
       const target = document.getElementById('diag-charger-select')?.value || 'ALL';
+      if (target === 'ALL' && !chargers.some(c => c.isOnline)) return;
+      if (target !== 'ALL') {
+        const c = chargers.find(x => x.id === target);
+        if (!c || !c.isOnline) return;
+      }
       const badge = document.getElementById('diag-status-badge');
       badge.textContent = 'Requesting...';
 
@@ -1925,7 +2095,9 @@
       } else if (preset === 'gun_a_charging') {
         simOverrides = { status1: 'Charging', status2: 'Available', powerKw1: 210.0, powerKw2: 0, energyKwh1: 42.1, energyKwh2: 0, voltage1: 425, voltage2: 0, current1: 494.1, current2: 0, soc1: 82, soc2: null };
       } else if (preset === 'vehicle_connected') {
-        simOverrides = { status1: 'Preparing', status2: 'Available', powerKw1: 0, powerKw2: 0, energyKwh1: 0, energyKwh2: 0, voltage1: 400, voltage2: 0, current1: 0, current2: 0, soc1: 35, soc2: null };
+        simOverrides = { isOnline: true, status1: 'Preparing', status2: 'Available', powerKw1: 0, powerKw2: 0, energyKwh1: 0, energyKwh2: 0, voltage1: 400, voltage2: 0, current1: 0, current2: 0, soc1: 35, soc2: null };
+      } else if (preset === 'offline') {
+        simOverrides = { isOnline: false, status1: 'Offline', status2: 'Offline', powerKw1: 0, powerKw2: 0, energyKwh1: 0, energyKwh2: 0, voltage1: 0, voltage2: 0, current1: 0, current2: 0, soc1: null, soc2: null };
       }
 
       applySimData();
@@ -1933,11 +2105,14 @@
 
     function applySimData() {
       if (!simOverrides) return;
+      hasLoadedChargers = true;
+      const simOnline = simOverrides.isOnline !== false;
       chargers = chargers.map(c => {
         if (c.id.toLowerCase() === 'charger1') {
           return {
             ...c,
-            isOnline: true,
+            isOnline: simOnline,
+            status: simOnline ? 'Online' : 'Offline',
             connectors: {
               '1': { id: 1, status: simOverrides.status1, powerKw: simOverrides.powerKw1, energyKwh: simOverrides.energyKwh1, voltage: simOverrides.voltage1, current: simOverrides.current1, soc: simOverrides.soc1 },
               '2': { id: 2, status: simOverrides.status2, powerKw: simOverrides.powerKw2, energyKwh: simOverrides.energyKwh2, voltage: simOverrides.voltage2, current: simOverrides.current2, soc: simOverrides.soc2 },
@@ -1948,6 +2123,14 @@
       });
       renderChargersGrid();
       updateCounts();
+      populateChargerSelectors();
+      if (selectedCharger) {
+        const fresh = chargers.find(c => c.id.toLowerCase() === selectedCharger.id.toLowerCase());
+        if (fresh) {
+          selectedCharger = fresh;
+          updateModalDetails();
+        }
+      }
     }
 
     // Boot
