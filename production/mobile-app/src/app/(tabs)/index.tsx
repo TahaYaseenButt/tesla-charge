@@ -667,7 +667,12 @@ export default function HomeScreen() {
     : { color: UI.green, label: 'Ready' };
 
   return (
-    <SwipeableTabScreen currentTab="index">
+    <SwipeableTabScreen
+      currentTab="index"
+      onRefresh={() => {
+        setRefreshTrigger((prev) => prev + 1);
+      }}
+    >
       <View style={styles.container}>
         {/* Unified Minimalist Top Bar (Safe-Area Aware) */}
         <View style={[styles.topBar, { paddingTop: headerTop }]}>

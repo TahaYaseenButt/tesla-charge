@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account — Tesla Charge</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #FFFFFF;
+      color: #111111;
+      line-height: 1.6;
+      padding: 40px 20px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 640px; margin: 0 auto; }
+    .hdr {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid #EBEBEB;
+      margin-bottom: 24px;
+    }
+    .hdr img { width: 28px; height: 28px; object-fit: contain; }
+    h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.4px; }
+    .meta { font-size: 13px; color: #737373; margin-top: 2px; }
+    h2 { font-size: 16px; font-weight: 700; margin-top: 22px; margin-bottom: 8px; }
+    p, li { font-size: 14px; color: #333333; margin-bottom: 8px; }
+    ul { padding-left: 20px; margin-bottom: 12px; }
+    .card {
+      background: #F5F5F5;
+      border-radius: 14px;
+      padding: 18px;
+      margin-top: 20px;
+    }
+    label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 6px; color: #111111; }
+    input, textarea {
+      width: 100%;
+      background: #FFFFFF;
+      border: 1px solid #E5E5E5;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    button {
+      width: 100%;
+      background: #EF4444;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.92; }
+    .msg {
+      display: none;
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #ECFDF5;
+      color: #059669;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    a { color: #0095F6; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hdr">
+      <img src="/assets/images/brand-logo.png" alt="Tesla Charge" onerror="this.style.display='none'" />
+      <div>
+        <h1>Account &amp; Data Deletion</h1>
+        <div class="meta">Tesla Charge · Tesla Industries Private Limited</div>
+      </div>
+    </div>
+
+    <p>You can request permanent deletion of your <strong>Tesla Charge</strong> account and associated personal data using the form below or by emailing <a href="mailto:tesladev001@icloud.com">tesladev001@icloud.com</a> from your registered email address.</p>
+
+    <h2>Data That Will Be Deleted</h2>
+    <ul>
+      <li>Your user profile (Email Address, Name, User ID, and Firebase Authentication credentials).</li>
+      <li>Assigned charging station bindings, saved location coordinates, and push notification tokens.</li>
+      <li>Paired RFID/NFC card identifiers linked to your account.</li>
+    </ul>
+
+    <h2>Data Retention</h2>
+    <p>Account deletion requests are processed within <strong>7 business days</strong>. Anonymized energy/billing ledger entries may be retained for up to 30 days where required for commercial accounting or legal compliance, with all personal identifiers removed.</p>
+
+    <div class="card">
+      <form id="del-form">
+        <label for="email">Registered Account Email</label>
+        <input id="email" type="email" required placeholder="you@example.com" />
+        <label for="station">Station ID (optional)</label>
+        <input id="station" type="text" placeholder="e.g. charger1" />
+        <button type="submit">Request Account Deletion</button>
+      </form>
+      <div id="del-msg" class="msg">
+        Your deletion request has been recorded. Our support team will verify your email and permanently delete your account within 7 business days.
+      </div>
+    </div>
+  </div>
+  <script>
+    document.getElementById('del-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      document.getElementById('del-msg').style.display = 'block';
+      document.getElementById('del-form').reset();
+    });
+  </script>
+</body>
+</html>

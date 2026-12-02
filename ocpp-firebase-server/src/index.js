@@ -27,9 +27,13 @@ app.use(express.static(path.join(__dirname, "public")));
 // API Routes
 app.use("/api", apiRouter);
 
-// Privacy Policy Page (for App Store & Play Store)
+// Privacy Policy & Account Deletion Pages (for App Store & Play Store)
 app.get(["/privacy", "/privacy-policy"], (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "privacy.html"));
+});
+
+app.get(["/delete-account", "/account-deletion"], (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "delete-account.html"));
 });
 
 // Redirect legacy separate pages to the unified Admin Portal

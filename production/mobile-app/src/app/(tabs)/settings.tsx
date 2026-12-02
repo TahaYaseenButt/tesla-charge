@@ -16,7 +16,7 @@ import { router } from 'expo-router';
 import * as Updates from 'expo-updates';
 import { apiRequest } from '@/config/api';
 import { useAuth } from '@/config/auth';
-import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
+import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
 import { scheduleDelayedTestNotification } from '@/services/notifications';
 import {
   isNfcSupported,
@@ -253,7 +253,10 @@ export default function SettingsScreen() {
       : '60 kW';
 
   return (
-    <SwipeableTabScreen currentTab="settings">
+    <SwipeableTabScreen
+      currentTab="settings"
+      onRefresh={loadCards}
+    >
       <View style={styles.container}>
         {/* Unified Top Bar */}
         <View style={[styles.topBar, { paddingTop: headerTop }]}>
@@ -263,7 +266,7 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        <ScrollView
+        <PullScrollView
           contentContainerStyle={styles.content}
           nestedScrollEnabled
           showsVerticalScrollIndicator={false}
@@ -402,7 +405,7 @@ export default function SettingsScreen() {
               <Text style={styles.logoutText}>Log out</Text>
             </TouchableOpacity>
           </View>
-        </ScrollView>
+        </PullScrollView>
 
         {/* Minimalist NFC Bottom Sheet */}
         <Modal

@@ -14,7 +14,7 @@ import {
   fetchTransactionsWithCacheStrategy,
   getLocalTransactions,
 } from '@/services/storage';
-import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
+import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
 import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 type TimeFilter = 'today' | 'week' | 'month' | 'year' | 'all';
@@ -282,7 +282,10 @@ export default function RevenueScreen() {
   };
 
   return (
-    <SwipeableTabScreen currentTab="revenue">
+    <SwipeableTabScreen
+      currentTab="revenue"
+      onRefresh={() => loadRevenueData(true)}
+    >
       <View style={styles.container}>
         {/* Unified Top Bar */}
         <View style={[styles.topBar, { paddingTop: headerTop }]}>
@@ -292,17 +295,10 @@ export default function RevenueScreen() {
           </View>
         </View>
 
-        <ScrollView
+        <PullScrollView
           contentContainerStyle={styles.content}
           nestedScrollEnabled
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => loadRevenueData(true)}
-              tintColor={UI.text}
-            />
-          }
         >
           {/* Segmented Time Filter */}
           <View style={styles.segmentedBar}>
@@ -419,7 +415,7 @@ export default function RevenueScreen() {
               ))}
             </View>
           )}
-        </ScrollView>
+        </PullScrollView>
       </View>
     </SwipeableTabScreen>
   );

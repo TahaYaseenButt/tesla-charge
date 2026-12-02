@@ -19,7 +19,8 @@ import {
   LimitMode,
   ChargingLimit,
 } from '@/services/control';
-import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
+import { apiRequest } from '@/config/api';
+import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
 import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 const STATUS_DOTS: Record<string, { color: string; label: string }> = {
@@ -277,7 +278,12 @@ export default function ControlScreen() {
   const statusInfo = STATUS_DOTS[currentConnector.status] || STATUS_DOTS.Available;
 
   return (
-    <SwipeableTabScreen currentTab="control">
+    <SwipeableTabScreen
+      currentTab="control"
+      onRefresh={() =>
+        apiRequest(`/api/status?chargerId=${encodeURIComponent(CHARGER_ID)}`).catch(() => {})
+      }
+    >
       <View style={styles.container}>
         {/* Unified Top Bar */}
         <View style={[styles.topBar, { paddingTop: headerTop }]}>
@@ -289,7 +295,7 @@ export default function ControlScreen() {
           </View>
         </View>
 
-        <ScrollView
+        <PullScrollView
           contentContainerStyle={styles.content}
           nestedScrollEnabled
           showsVerticalScrollIndicator={false}
@@ -516,7 +522,7 @@ export default function ControlScreen() {
               </TouchableOpacity>
             </View>
           )}
-        </ScrollView>
+        </PullScrollView>
       </View>
     </SwipeableTabScreen>
   );
