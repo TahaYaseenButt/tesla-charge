@@ -140,16 +140,29 @@ export function subscribeToLiveStatus(
     if (res && isSubscribed && onData) {
       const live = res.live || {};
       const chargerObj = res.charger || live.charger || {};
-      const isOnline =
-        res.isConnected === true ||
-        String(res.status || '').toLowerCase() === 'online' ||
-        String(chargerObj.status || '').toLowerCase() === 'online' ||
-        Boolean(chargerObj.isOnline) ||
-        Boolean(res.isOnline);
+
+      // Strictly trust the server's live OCPP WebSocket `isConnected` flag when present.
+      // Note: `res.status === "Online"` refers to the Node.js server itself, NOT the charger.
+      let isOnline = false;
+      if (typeof res.isConnected === 'boolean') {
+        isOnline = res.isConnected;
+      } else if (typeof res.isOnline === 'boolean') {
+        isOnline = res.isOnline;
+      } else if (typeof chargerObj.isOnline === 'boolean') {
+        isOnline = chargerObj.isOnline;
+      } else {
+        const lastHb = live.lastHeartbeat || chargerObj.lastHeartbeat;
+        const hbAgeMs = lastHb ? Date.now() - new Date(lastHb).getTime() : Infinity;
+        isOnline = hbAgeMs >= 0 && hbAgeMs < 60000;
+      }
 
       const normalized = {
         ...res,
-        charger: chargerObj,
+        charger: {
+          ...chargerObj,
+          status: isOnline ? 'Online' : 'Offline',
+          isOnline,
+        },
         connectors: res.connectors || live.connectors || [],
         activeTransaction: res.activeTransaction || live.activeTransaction,
         lastCompletedTx: res.lastCompletedTx || live.lastCompletedTx,

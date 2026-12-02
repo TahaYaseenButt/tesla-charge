@@ -2,7 +2,7 @@
   "expo": {
     "name": "Tesla Charge",
     "slug": "tesla-charge",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "runtimeVersion": "1.0.0",
     "updates": {
       "enabled": true,
