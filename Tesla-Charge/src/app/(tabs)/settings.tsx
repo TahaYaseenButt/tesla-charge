@@ -11,13 +11,18 @@ import {
   Platform,
   Modal,
   TouchableWithoutFeedback,
+  Switch,
 } from 'react-native';
 import { router } from 'expo-router';
 import * as Updates from 'expo-updates';
 import { apiRequest } from '@/config/api';
 import { useAuth } from '@/config/auth';
-import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
-import { scheduleDelayedTestNotification } from '@/services/notifications';
+import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
+import {
+  scheduleDelayedTestNotification,
+  getNotificationsEnabled,
+  setNotificationsEnabled,
+} from '@/services/notifications';
 import {
   isNfcSupported,
   isNfcEnabled,
@@ -67,9 +72,26 @@ export default function SettingsScreen() {
   const [manualMode, setManualMode] = useState<boolean>(false);
   const [manualId, setManualId] = useState<string>('');
 
-  const appVersion = '1.0.6';
+  const appVersion = '1.0.7';
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [updateReady, setUpdateReady] = useState<boolean>(false);
+  const [pushEnabled, setPushEnabled] = useState<boolean>(true);
+  const [togglingPush, setTogglingPush] = useState<boolean>(false);
+
+  useEffect(() => {
+    getNotificationsEnabled().then(setPushEnabled).catch(() => {});
+  }, []);
+
+  const handleTogglePush = async (next: boolean) => {
+    if (togglingPush) return;
+    setPushEnabled(next);
+    setTogglingPush(true);
+    try {
+      await setNotificationsEnabled(next, user?.uid, CHARGER_ID);
+    } finally {
+      setTogglingPush(false);
+    }
+  };
 
   const loadCards = useCallback(async () => {
     setLoadingCards(true);
@@ -253,7 +275,10 @@ export default function SettingsScreen() {
       : '60 kW';
 
   return (
-    <SwipeableTabScreen currentTab="settings">
+    <SwipeableTabScreen
+      currentTab="settings"
+      onRefresh={loadCards}
+    >
       <View style={styles.container}>
         {/* Unified Top Bar */}
         <View style={[styles.topBar, { paddingTop: headerTop }]}>
@@ -263,7 +288,7 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        <ScrollView
+        <PullScrollView
           contentContainerStyle={styles.content}
           nestedScrollEnabled
           showsVerticalScrollIndicator={false}
@@ -377,9 +402,24 @@ export default function SettingsScreen() {
               )}
             </TouchableOpacity>
 
+            <View style={[styles.row, styles.rowDivider]}>
+              <Text style={styles.rowLabel}>Push notifications</Text>
+              <Switch
+                value={pushEnabled}
+                onValueChange={handleTogglePush}
+                disabled={togglingPush}
+                trackColor={{ false: '#E5E5E5', true: UI.green }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+
             <TouchableOpacity
               style={styles.row}
               onPress={async () => {
+                if (!pushEnabled) {
+                  Alert.alert('Notifications off', 'Turn on push notifications first.');
+                  return;
+                }
                 const ok = await scheduleDelayedTestNotification(5);
                 Alert.alert(ok ? 'Scheduled (5s)' : 'Disabled');
               }}
@@ -402,7 +442,7 @@ export default function SettingsScreen() {
               <Text style={styles.logoutText}>Log out</Text>
             </TouchableOpacity>
           </View>
-        </ScrollView>
+        </PullScrollView>
 
         {/* Minimalist NFC Bottom Sheet */}
         <Modal

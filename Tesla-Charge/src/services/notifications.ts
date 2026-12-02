@@ -9,12 +9,83 @@ import { firebaseConfig, rtdb, livePath } from '@/config/firebase';
 
 const DEFAULT_EAS_PROJECT_ID = 'f87c91ae-f185-4d81-a797-ad303bf0d8b9';
 const NOTIF_CHANNEL_ID = 'charging-status-v2';
+const PUSH_ENABLED_STORAGE_KEY = '@tesla_push_notifications_enabled';
+
+let notificationsEnabledCache = true;
+
+AsyncStorage.getItem(PUSH_ENABLED_STORAGE_KEY)
+  .then((val) => {
+    if (val === 'false') notificationsEnabledCache = false;
+    else if (val === 'true') notificationsEnabledCache = true;
+  })
+  .catch(() => {});
+
+export async function getNotificationsEnabled(): Promise<boolean> {
+  try {
+    const val = await AsyncStorage.getItem(PUSH_ENABLED_STORAGE_KEY);
+    notificationsEnabledCache = val !== 'false';
+    return notificationsEnabledCache;
+  } catch {
+    return notificationsEnabledCache;
+  }
+}
+
+export async function setNotificationsEnabled(
+  enabled: boolean,
+  userId?: string,
+  chargerId: string = 'charger1'
+): Promise<boolean> {
+  notificationsEnabledCache = enabled;
+  try {
+    await AsyncStorage.setItem(PUSH_ENABLED_STORAGE_KEY, enabled ? 'true' : 'false');
+  } catch {}
+
+  if (enabled) {
+    await registerForPushNotificationsAsync(userId, chargerId);
+    return true;
+  }
+
+  try {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+  } catch {}
+
+  // Clear saved pushToken in Firestore so server stops sending remote pushes to this user
+  try {
+    if (userId && userId !== 'admin_local' && userId !== 'anonymous') {
+      const userUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/users/${encodeURIComponent(
+        userId
+      )}?updateMask.fieldPaths=pushToken&updateMask.fieldPaths=pushTokenUpdatedAt`;
+      fetch(userUrl, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fields: {
+            pushToken: { stringValue: '' },
+            pushTokenUpdatedAt: { stringValue: new Date().toISOString() },
+          },
+        }),
+      }).catch(() => {});
+    }
+  } catch {}
+
+  return false;
+}
 
 // Configure notification behavior:
 // Suppress banners while user is actively viewing the app in foreground,
 // but ALWAYS display banners, sound, and lockscreen alerts when in background/closed or when forceShow is set!
 Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
+    if (!notificationsEnabledCache) {
+      return {
+        shouldShowAlert: false,
+        shouldShowBanner: false,
+        shouldShowList: false,
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+        priority: Notifications.AndroidNotificationPriority.LOW,
+      };
+    }
     const isForeground = AppState.currentState === 'active';
     const forceShow = Boolean(notification?.request?.content?.data?.forceShow);
     const shouldShow = !isForeground || forceShow;
@@ -65,6 +136,9 @@ ensureAndroidChannel();
  * Request notification permissions and register push token directly with server and Firestore
  */
 export async function registerForPushNotificationsAsync(userId?: string, chargerId: string = 'charger1') {
+  const enabled = await getNotificationsEnabled();
+  if (!enabled) return null;
+
   let token: string | null = null;
   const cleanId = (chargerId || 'charger1').trim().toLowerCase();
 
@@ -170,6 +244,9 @@ let localBurstCount = 0;
  * Trigger local notification on device (fires whenever app is in background / screen off)
  */
 export async function scheduleLocalNotification(title: string, body: string, data: any = {}) {
+  if (!notificationsEnabledCache) {
+    return;
+  }
   if (AppState.currentState === 'active' && !data?.allowInForeground) {
     return;
   }
