@@ -15,7 +15,7 @@ import {
   getLocalTransactions,
 } from '@/services/storage';
 import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
-import { UI } from '@/constants/theme';
+import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 type TimeFilter = 'today' | 'week' | 'month' | 'year' | 'all';
 
@@ -36,6 +36,7 @@ interface MonthSummary {
 }
 
 export default function RevenueScreen() {
+  const headerTop = useHeaderTopPadding();
   const { chargerId: configuredId, user } = useAuth();
   const CHARGER_ID = (configuredId || user?.stationId || user?.defaultChargerId || 'charger1')
     .trim()
@@ -284,7 +285,7 @@ export default function RevenueScreen() {
     <SwipeableTabScreen currentTab="revenue">
       <View style={styles.container}>
         {/* Unified Top Bar */}
-        <View style={styles.topBar}>
+        <View style={[styles.topBar, { paddingTop: headerTop }]}>
           <Text style={styles.topTitle}>Revenue</Text>
           <View style={styles.pill}>
             <Text style={styles.pillText}>{CHARGER_ID}</Text>

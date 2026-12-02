@@ -20,7 +20,7 @@ import {
   ChargingLimit,
 } from '@/services/control';
 import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
-import { UI } from '@/constants/theme';
+import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 const STATUS_DOTS: Record<string, { color: string; label: string }> = {
   Charging: { color: UI.green, label: 'Charging' },
@@ -41,6 +41,7 @@ const PRESETS: Record<LimitMode, number[]> = {
 };
 
 export default function ControlScreen() {
+  const headerTop = useHeaderTopPadding();
   const { chargerId, chargerModel, tariffRate, user } = useAuth();
   const currency = 'PKR';
   const CHARGER_ID = chargerId || 'charger1';
@@ -279,7 +280,7 @@ export default function ControlScreen() {
     <SwipeableTabScreen currentTab="control">
       <View style={styles.container}>
         {/* Unified Top Bar */}
-        <View style={styles.topBar}>
+        <View style={[styles.topBar, { paddingTop: headerTop }]}>
           <Text style={styles.topTitle}>Control</Text>
           <View style={styles.pill}>
             <Text style={styles.pillText}>

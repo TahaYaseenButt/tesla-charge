@@ -14,6 +14,7 @@ import {
 } from '@/services/notifications';
 
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -72,21 +73,23 @@ function NotificationRegistration() {
 
 export default function RootLayout() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <AuthProvider>
-        <SimulatorProvider>
-          <NotificationRegistration />
-          <ThemeProvider value={DefaultTheme}>
-            <StatusBar style="dark" />
-            <AnimatedSplashOverlay />
-            <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="login" options={{ headerShown: false }} />
-              <Stack.Screen name="setup" options={{ headerShown: false }} />
-            </Stack>
-          </ThemeProvider>
-        </SimulatorProvider>
-      </AuthProvider>
-    </GestureHandlerRootView>
+    <SafeAreaProvider>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <AuthProvider>
+          <SimulatorProvider>
+            <NotificationRegistration />
+            <ThemeProvider value={DefaultTheme}>
+              <StatusBar style="dark" />
+              <AnimatedSplashOverlay />
+              <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="login" options={{ headerShown: false }} />
+                <Stack.Screen name="setup" options={{ headerShown: false }} />
+              </Stack>
+            </ThemeProvider>
+          </SimulatorProvider>
+        </AuthProvider>
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
   );
 }

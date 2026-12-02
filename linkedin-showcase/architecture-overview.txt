@@ -1,0 +1,32 @@
+TESLA CHARGE — OCPP 1.6-J EV FAST-CHARGING PLATFORM ARCHITECTURE
+=================================================================
+
+1. HARDWARE & FIELD PROTOCOL LAYER
+   - Supported Chargers: 30 kW Single-Gun Wallbox, 60 kW Dual-Gun DC Fast Charger, 240 kW Ultra-Fast Dual-Gun CCS2 EVSE
+   - Transport: Persistent WebSocket over TLS (wss://tesla-charge.online/api/ocpp/version/1.6/{chargePointId})
+   - Protocol: OCPP 1.6-J (JSON over WebSockets) + HTTP/FTP binary channels for diagnostics & firmware packages
+
+2. CENTRAL OCPP 1.6-J SERVER (Node.js + Express + ws + PM2)
+   - Bidirectional RPC Handler:
+     * Inbound: BootNotification, Heartbeat, Authorize, StartTransaction, MeterValues, StopTransaction, StatusNotification, FirmwareStatusNotification, DiagnosticsStatusNotification
+     * Outbound: RemoteStartTransaction, RemoteStopTransaction, UnlockConnector, Reset (Soft/Hard), GetConfiguration, ChangeConfiguration, SetChargingProfile, ChangeAvailability, ClearCache, TriggerMessage, GetDiagnostics, UpdateFirmware
+   - GSM Predictive Safety Interlock:
+     * Evaluates PKR budget, kWh energy, duration (min), and EV Battery SoC (%) targets on every MeterValues frame
+     * Uses 5-second forward power projection to compensate for cellular transit latency on 60-240 kW DC loads
+   - Bank Payment Webhook:
+     * Receives QR payment confirmation -> marks Firestore session Paid -> dispatches UnlockConnector automatically
+   - Built-in Diagnostics & Firmware Host:
+     * Live SSE log broadcaster (/api/diagnostics/stream)
+     * Automated FTP/HTTP .tar.bz2 diagnostic archive sync & on-the-fly ccs_evse.log stream extractor
+     * Binary firmware upload & HTTP/FTP OTA hosting for controller, OCPP, CCS, and HMI boards
+
+3. HYBRID CLOUD + EDGE STORAGE ARCHITECTURE
+   - Firebase Realtime Database (RTDB): Low-latency live state tree (live/{chargerId}) for real-time kW, V, A, kWh, SoC%, connector status, and OTA/diagnostics status
+   - Cloud Firestore: Permanent station registry, dynamic PKR/kWh tariffs, multi-tenant user bindings, and completed transaction ledger
+   - Local Server Edge Ledger: Synchronous JSON backup (data/transactions.json) ensuring zero session data loss
+
+4. UNIFIED WEB ADMIN PORTAL & CROSS-PLATFORM MOBILE APP
+   - Web Admin Portal (Single-Page Minimalist UI):
+     * Live Fleet KPIs, station cards with dynamic vehicle-connected renders, offline command lockout, full hardware control modal, network session history + CSV export, OTA firmware manager, and live/archived log center
+   - Mobile App (React Native + Expo Router for iOS, Android & Web):
+     * Live single/dual-gun charging telemetry, remote Start/Stop/Unlock, budget/kWh/time limit presets, NFC RFID card reader, session history, and revenue analytics

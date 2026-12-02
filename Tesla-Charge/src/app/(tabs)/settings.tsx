@@ -26,7 +26,7 @@ import {
   validateOcppTag,
   NfcValidationResult,
 } from '@/services/nfc';
-import { UI } from '@/constants/theme';
+import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 interface RfidCardItem {
   idTag: string;
@@ -36,6 +36,7 @@ interface RfidCardItem {
 }
 
 export default function SettingsScreen() {
+  const headerTop = useHeaderTopPadding();
   const {
     chargerId,
     chargerModel,
@@ -66,7 +67,7 @@ export default function SettingsScreen() {
   const [manualMode, setManualMode] = useState<boolean>(false);
   const [manualId, setManualId] = useState<string>('');
 
-  const appVersion = '1.0.2';
+  const appVersion = '1.0.4';
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [updateReady, setUpdateReady] = useState<boolean>(false);
 
@@ -255,7 +256,7 @@ export default function SettingsScreen() {
     <SwipeableTabScreen currentTab="settings">
       <View style={styles.container}>
         {/* Unified Top Bar */}
-        <View style={styles.topBar}>
+        <View style={[styles.topBar, { paddingTop: headerTop }]}>
           <Text style={styles.topTitle}>Settings</Text>
           <View style={styles.pill}>
             <Text style={styles.pillText}>{CHARGER_ID}</Text>

@@ -17,7 +17,7 @@ import {
 } from '@/services/storage';
 import { HistorySkeleton } from '@/components/skeleton';
 import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
-import { UI } from '@/constants/theme';
+import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 type FilterMode = 'all' | 'today' | 'day' | 'range' | 'month';
 
@@ -62,6 +62,7 @@ function formatDateKey(date: Date): string {
 }
 
 export default function HistoryScreen() {
+  const headerTop = useHeaderTopPadding();
   const { chargerId, user } = useAuth();
   const CHARGER_ID = (chargerId || user?.stationId || user?.defaultChargerId || 'charger1')
     .trim()
@@ -423,7 +424,7 @@ export default function HistoryScreen() {
     <SwipeableTabScreen currentTab="history">
       <View style={styles.container}>
         {/* Unified Top Bar */}
-        <View style={styles.topBar}>
+        <View style={[styles.topBar, { paddingTop: headerTop }]}>
           <Text style={styles.topTitle}>History</Text>
           <TouchableOpacity
             style={[styles.pill, showCalendar && styles.pillActive]}

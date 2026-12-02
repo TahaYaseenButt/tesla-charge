@@ -89,15 +89,14 @@ export default function AppTabs() {
   const isProgrammaticScrollRef = useRef(false);
 
   const visibleTabs = useMemo(() => {
-    const list: TabItemConfig[] = [ALL_TABS.index];
-    if (hasAnyGunConnected) {
-      list.push(ALL_TABS.control);
-    }
-    list.push(ALL_TABS.history);
-    list.push(ALL_TABS.revenue);
-    list.push(ALL_TABS.settings);
-    return list;
-  }, [hasAnyGunConnected]);
+    return [
+      ALL_TABS.index,
+      ALL_TABS.control,
+      ALL_TABS.history,
+      ALL_TABS.revenue,
+      ALL_TABS.settings,
+    ];
+  }, []);
 
   useEffect(() => {
     const currentKey = activeTabKeyRef.current;
@@ -198,13 +197,13 @@ export default function AppTabs() {
         ))}
       </ScrollView>
 
-      {/* Instagram-style Minimalist Bottom Bar */}
+      {/* Clean Minimalist Bottom Bar */}
       <View
         style={[
           styles.bottomTabBar,
           {
-            paddingBottom: bottomPad,
-            height: 48 + bottomPad,
+            paddingBottom: Math.max(bottomPad, 10),
+            height: 54 + Math.max(bottomPad, 10),
           },
         ]}
       >
@@ -225,14 +224,21 @@ export default function AppTabs() {
                   android: tab.md as any,
                 }}
                 tintColor={tintColor}
-                size={23}
+                size={22}
                 fallback={
                   <Text style={{ fontSize: 18, color: tintColor, fontWeight: isActive ? '700' : '400' }}>
                     {tab.glyph}
                   </Text>
                 }
               />
-              <View style={[styles.activeDot, !isActive && { opacity: 0 }]} />
+              <Text
+                style={[
+                  styles.tabLabel,
+                  { color: tintColor, fontWeight: isActive ? '700' : '500' },
+                ]}
+              >
+                {tab.label}
+              </Text>
             </TouchableOpacity>
           );
         })}
@@ -266,12 +272,10 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 3,
   },
-  activeDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: UI.text,
+  tabLabel: {
+    fontSize: 10,
+    letterSpacing: 0.1,
   },
 });

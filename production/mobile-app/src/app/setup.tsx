@@ -13,7 +13,7 @@ import {
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useAuth } from '@/config/auth';
-import { UI } from '@/constants/theme';
+import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 export const AVAILABLE_MODELS = [
   {
@@ -40,6 +40,7 @@ export const AVAILABLE_MODELS = [
 ];
 
 export default function SetupScreen() {
+  const headerTop = useHeaderTopPadding();
   const {
     chargerId: initialId,
     chargerModel: initialModel,
@@ -82,7 +83,7 @@ export default function SetupScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: headerTop }]}>
         <Text style={styles.topTitle}>{step === 1 ? 'Model' : 'Station ID'}</Text>
         <View style={styles.topRight}>
           <View style={styles.pill}>

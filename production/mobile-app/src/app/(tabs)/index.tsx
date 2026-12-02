@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { subscribeToLiveStatus } from '@/config/api';
 import { useAuth } from '@/config/auth';
 import {
@@ -24,7 +24,7 @@ import { useSimulator } from '@/config/simulator';
 import { SimulatorButton, SimulatorModal } from '@/components/SimulatorModal';
 import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
 import { AnimatedMetricValue } from '@/components/motion/MotionGraphics';
-import { UI } from '@/constants/theme';
+import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 const STATE_IMAGES = {
   idle: require('@/assets/images/states/state_idle.png'),
@@ -65,6 +65,7 @@ export const getStatusConfig = (status?: string) => {
 };
 
 export default function HomeScreen() {
+  const headerTop = useHeaderTopPadding();
   const {
     chargerId: configuredId,
     chargerModel,
@@ -653,11 +654,18 @@ export default function HomeScreen() {
     </View>
   );
 
+  const ratedPowerLabel = is30kW ? '30 kW' : is240kW ? '240 kW' : '60 kW';
+  const liveHeadlineStatus = !isOnline
+    ? { color: UI.red, label: 'Offline' }
+    : bothCarsAttached || onlyCarAAttached || onlyCarBAttached
+    ? { color: UI.green, label: 'Active' }
+    : { color: UI.green, label: 'Ready' };
+
   return (
     <SwipeableTabScreen currentTab="index">
       <View style={styles.container}>
-        {/* Unified Minimalist Top Bar */}
-        <View style={styles.topBar}>
+        {/* Unified Minimalist Top Bar (Safe-Area Aware) */}
+        <View style={[styles.topBar, { paddingTop: headerTop }]}>
           <View style={styles.brandRow}>
             <Image
               source={require('@/assets/images/brand-logo.png')}
@@ -666,6 +674,10 @@ export default function HomeScreen() {
               allowDownscaling={false}
             />
             <Text style={styles.topTitle}>{CHARGER_ID}</Text>
+            <View style={styles.liveDotPill}>
+              <View style={[styles.dot, { backgroundColor: isOnline ? UI.green : UI.red }]} />
+              <Text style={styles.liveDotText}>{isOnline ? 'Online' : 'Offline'}</Text>
+            </View>
           </View>
 
           <SimulatorButton onOpen={() => setSimModalVisible(true)} />
@@ -673,10 +685,34 @@ export default function HomeScreen() {
 
         {/* Main Content */}
         <View style={styles.body}>
+          {/* Compact Station Specs Strip */}
+          <View style={styles.specsStrip}>
+            <View style={styles.specCell}>
+              <Text style={styles.specLabel}>Capacity</Text>
+              <Text style={styles.specVal}>{ratedPowerLabel}</Text>
+            </View>
+            <View style={styles.stripDivider} />
+            <View style={styles.specCell}>
+              <Text style={styles.specLabel}>Tariff</Text>
+              <Text style={styles.specVal}>
+                {Math.round(Number(chargerData?.tariffRate || tariffRate || 125))} {curr}
+              </Text>
+            </View>
+            <View style={styles.stripDivider} />
+            <View style={styles.specCell}>
+              <Text style={styles.specLabel}>Status</Text>
+              <View style={styles.specStatusRow}>
+                <View style={[styles.dot, { backgroundColor: liveHeadlineStatus.color }]} />
+                <Text style={styles.specVal}>{liveHeadlineStatus.label}</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Framed Hero Stage */}
           <View style={styles.heroChargerContainer}>
             <Image
               source={safeHeroImage}
-              style={styles.heroChargerImage}
+              style={[styles.heroChargerImage, !isOnline && { opacity: 0.65 }]}
               contentFit="contain"
               allowDownscaling={false}
               transition={120}
@@ -685,26 +721,66 @@ export default function HomeScreen() {
 
           <View style={styles.bottomDashboard}>
             {!isOnline ? (
-              <View style={styles.standbyPanel}>
-                <View style={styles.statusPill}>
-                  <View style={[styles.dot, { backgroundColor: UI.red }]} />
-                  <Text style={styles.statusPillText}>Offline</Text>
+              <View style={styles.standbyWrap}>
+                <View style={styles.gunsGrid}>
+                  <View style={styles.gunCard}>
+                    <View style={styles.gunCardTop}>
+                      <View style={[styles.dot, { backgroundColor: UI.muted }]} />
+                      <Text style={styles.gunCardName}>Gun A</Text>
+                    </View>
+                    <Text style={[styles.gunCardSub, { color: UI.muted }]}>Offline</Text>
+                  </View>
+                  {!is30kW && (
+                    <View style={styles.gunCard}>
+                      <View style={styles.gunCardTop}>
+                        <View style={[styles.dot, { backgroundColor: UI.muted }]} />
+                        <Text style={styles.gunCardName}>Gun B</Text>
+                      </View>
+                      <Text style={[styles.gunCardSub, { color: UI.muted }]}>Offline</Text>
+                    </View>
+                  )}
                 </View>
 
-                <Text style={[styles.standbyHero, { color: UI.subtext }]}>Offline</Text>
+                {lastSessionCost > 0 && (
+                  <TouchableOpacity
+                    style={styles.lastSessionCard}
+                    onPress={() => router.push('/(tabs)/history')}
+                    activeOpacity={0.7}
+                  >
+                    <View>
+                      <Text style={styles.lastSessionLabel}>Last session</Text>
+                      <Text style={styles.lastSessionMeta}>
+                        {lastSessionKwh.toFixed(1)} kWh{lastDurationMin ? ` · ${lastDurationMin}m` : ''}
+                      </Text>
+                    </View>
+                    <View style={styles.valRow}>
+                      <Text style={styles.lastSessionVal}>{Number(lastSessionCost).toLocaleString()}</Text>
+                      <Text style={styles.lastSessionCurr}>{curr}</Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
 
-                <TouchableOpacity
-                  onPress={() => {
-                    consecutiveFailuresRef.current = 0;
-                    setIsServerReachable(null);
-                    setIsWebSocketConnected(true);
-                    setRefreshTrigger((prev) => prev + 1);
-                  }}
-                  style={styles.retryBtn}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.retryBtnText}>Retry</Text>
-                </TouchableOpacity>
+                <View style={styles.quickActionsRow}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      consecutiveFailuresRef.current = 0;
+                      setIsServerReachable(null);
+                      setIsWebSocketConnected(true);
+                      setRefreshTrigger((prev) => prev + 1);
+                    }}
+                    style={styles.quickPrimaryBtn}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.quickPrimaryText}>Retry</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => router.push('/(tabs)/history')}
+                    style={styles.quickSecondaryBtn}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.quickSecondaryText}>History</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             ) : bothCarsAttached ? (
               <View style={styles.dualPanel}>
@@ -797,32 +873,77 @@ export default function HomeScreen() {
             ) : onlyCarAAttached ? (
               renderSingleGunPanel('Gun A', themeA, costA, hasSocA, activeSocA, powerA, energyA, currentA, voltageA)
             ) : (
-              <View style={styles.standbyPanel}>
-                <View style={styles.pillsRow}>
-                  <View style={styles.statusPill}>
-                    <View style={[styles.dot, { backgroundColor: UI.green }]} />
-                    <Text style={styles.statusPillText}>Gun A</Text>
-                  </View>
-                  {!is30kW && (
-                    <View style={styles.statusPill}>
-                      <View style={[styles.dot, { backgroundColor: UI.green }]} />
-                      <Text style={styles.statusPillText}>Gun B</Text>
+              <View style={styles.standbyWrap}>
+                {/* Live Connector Cards */}
+                <View style={styles.gunsGrid}>
+                  <TouchableOpacity
+                    style={styles.gunCard}
+                    onPress={() => router.push('/(tabs)/control')}
+                    activeOpacity={0.75}
+                  >
+                    <View style={styles.gunCardTop}>
+                      <View style={[styles.dot, { backgroundColor: themeA.color }]} />
+                      <Text style={styles.gunCardName}>Gun A</Text>
                     </View>
+                    <Text style={styles.gunCardSub}>
+                      {themeA.label} · {Number(powerA).toFixed(1)} kW
+                    </Text>
+                  </TouchableOpacity>
+
+                  {!is30kW && (
+                    <TouchableOpacity
+                      style={styles.gunCard}
+                      onPress={() => router.push('/(tabs)/control')}
+                      activeOpacity={0.75}
+                    >
+                      <View style={styles.gunCardTop}>
+                        <View style={[styles.dot, { backgroundColor: themeB.color }]} />
+                        <Text style={styles.gunCardName}>Gun B</Text>
+                      </View>
+                      <Text style={styles.gunCardSub}>
+                        {themeB.label} · {Number(powerB).toFixed(1)} kW
+                      </Text>
+                    </TouchableOpacity>
                   )}
                 </View>
 
-                <View style={styles.valRow}>
-                  <Text style={styles.standbyHero}>
-                    {lastSessionCost > 0 ? Number(lastSessionCost).toLocaleString() : 'Ready'}
-                  </Text>
-                  {lastSessionCost > 0 && <Text style={styles.heroUnit}>{curr}</Text>}
-                </View>
-
+                {/* Last Session Summary Card */}
                 {lastSessionCost > 0 && (
-                  <Text style={styles.metaText}>
-                    {lastSessionKwh.toFixed(1)} kWh{lastDurationMin ? ` · ${lastDurationMin}m` : ''}
-                  </Text>
+                  <TouchableOpacity
+                    style={styles.lastSessionCard}
+                    onPress={() => router.push('/(tabs)/history')}
+                    activeOpacity={0.75}
+                  >
+                    <View>
+                      <Text style={styles.lastSessionLabel}>Last session</Text>
+                      <Text style={styles.lastSessionMeta}>
+                        {lastSessionKwh.toFixed(1)} kWh{lastDurationMin ? ` · ${lastDurationMin}m` : ''}
+                      </Text>
+                    </View>
+                    <View style={styles.valRow}>
+                      <Text style={styles.lastSessionVal}>{Number(lastSessionCost).toLocaleString()}</Text>
+                      <Text style={styles.lastSessionCurr}>{curr}</Text>
+                    </View>
+                  </TouchableOpacity>
                 )}
+
+                {/* Quick Action Row */}
+                <View style={styles.quickActionsRow}>
+                  <TouchableOpacity
+                    style={styles.quickPrimaryBtn}
+                    onPress={() => router.push('/(tabs)/control')}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.quickPrimaryText}>Start / Control</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.quickSecondaryBtn}
+                    onPress={() => router.push('/(tabs)/history')}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.quickSecondaryText}>History</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             )}
           </View>
@@ -867,21 +988,168 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingTop: 12,
+    paddingBottom: 14,
+    gap: 12,
+  },
+  liveDotPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: UI.surface,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: UI.pill,
+  },
+  liveDotText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: UI.text,
+  },
+  specsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    backgroundColor: UI.surface,
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+  },
+  specCell: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  specLabel: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: UI.subtext,
+  },
+  specVal: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: UI.text,
+    fontVariant: ['tabular-nums'],
+  },
+  specStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   heroChargerContainer: {
     width: '100%',
     flex: 1,
+    minHeight: 200,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: UI.border,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 8,
+    padding: 16,
   },
   heroChargerImage: {
     width: '100%',
     height: '100%',
     maxHeight: 280,
     maxWidth: 400,
+  },
+  standbyWrap: {
+    width: '100%',
+    gap: 10,
+  },
+  gunsGrid: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+  },
+  gunCard: {
+    flex: 1,
+    backgroundColor: UI.surface,
+    borderRadius: 14,
+    padding: 13,
+    gap: 4,
+  },
+  gunCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  gunCardName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: UI.text,
+  },
+  gunCardSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: UI.subtext,
+    fontVariant: ['tabular-nums'],
+  },
+  lastSessionCard: {
+    width: '100%',
+    backgroundColor: UI.surface,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  lastSessionLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: UI.subtext,
+  },
+  lastSessionMeta: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: UI.text,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
+  lastSessionVal: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: UI.text,
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  lastSessionCurr: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: UI.subtext,
+  },
+  quickActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+  },
+  quickPrimaryBtn: {
+    flex: 2,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: UI.blue,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickPrimaryText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  quickSecondaryBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: UI.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickSecondaryText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: UI.text,
   },
   bottomDashboard: {
     width: '100%',

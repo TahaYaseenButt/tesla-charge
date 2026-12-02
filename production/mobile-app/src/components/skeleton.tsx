@@ -8,7 +8,7 @@ import {
   StyleProp,
   DimensionValue,
 } from 'react-native';
-import { UI } from '@/constants/theme';
+import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 interface SkeletonBlockProps {
   width?: DimensionValue;
@@ -56,9 +56,10 @@ export function SkeletonBlock({
 }
 
 export function DashboardSkeleton({ isSingleGun = false }: { isSingleGun?: boolean } = {}) {
+  const headerTop = useHeaderTopPadding();
   return (
     <View style={styles.container}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: headerTop }]}>
         <SkeletonBlock width={110} height={22} borderRadius={6} />
         <SkeletonBlock width={68} height={28} borderRadius={999} />
       </View>
@@ -80,9 +81,10 @@ export function DashboardSkeleton({ isSingleGun = false }: { isSingleGun?: boole
 }
 
 export function HistorySkeleton() {
+  const headerTop = useHeaderTopPadding();
   return (
     <View style={styles.container}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: headerTop }]}>
         <SkeletonBlock width={90} height={22} borderRadius={6} />
         <SkeletonBlock width={64} height={26} borderRadius={999} />
       </View>

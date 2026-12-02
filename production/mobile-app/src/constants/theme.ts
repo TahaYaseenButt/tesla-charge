@@ -1,5 +1,17 @@
 import '@/global.css';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StatusBar, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+export function useHeaderTopPadding(): number {
+  const insets = useSafeAreaInsets();
+  const minSystemTop =
+    Platform.OS === 'ios'
+      ? 48
+      : Platform.OS === 'android'
+      ? Math.max(StatusBar.currentHeight || 0, 38)
+      : 14;
+  return Math.max(insets.top, minSystemTop) + 12;
+}
 
 export const UI = {
   bg: '#FFFFFF',
