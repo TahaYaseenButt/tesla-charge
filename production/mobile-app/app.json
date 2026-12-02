@@ -74,7 +74,8 @@
       [
         "react-native-nfc-manager",
         {
-          "nfcPermission": "Tesla Charge uses NFC to scan and pair RFID charging cards with your EV charging station."
+          "nfcPermission": "Tesla Charge uses NFC to scan and pair RFID charging cards with your EV charging station.",
+          "includeNdefEntitlement": false
         }
       ],
       "expo-image",
