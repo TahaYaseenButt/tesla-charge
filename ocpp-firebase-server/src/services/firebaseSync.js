@@ -264,7 +264,8 @@ export async function saveChargerOffline(chargePointId) {
 /**
  * Connector status change (Available, Preparing, Charging, Faulted...) -> RTDB & Firestore
  */
-export async function saveConnectorStatus(chargePointId, connectorId, status, errorCode, info) {
+export async function saveConnectorStatus(chargePointId, connectorId, status, errorCode, info, options = {}) {
+  const { suppressPush = false } = options;
   clearPowerLossTimer(chargePointId);
   try {
     const connIdNum = Number(connectorId);
@@ -330,22 +331,14 @@ export async function saveConnectorStatus(chargePointId, connectorId, status, er
     ).catch(() => {});
 
     // Push Notification: When a car is plugged in (status transition to Preparing)
-    if (status === "Preparing") {
+    // Note: "Charging" notification is dispatched once by saveStartTransaction to avoid duplicate alerts.
+    if (!suppressPush && status === "Preparing") {
       getSubscribedPushTokens(chargePointId).then((tokens) => {
         const gunName = connIdNum === 2 ? "Gun B" : "Gun A";
         sendPushNotification(tokens, {
           title: "🔌 Vehicle Connected",
           body: `A vehicle was plugged into ${gunName} at ${chargePointId.toUpperCase()}.`,
           data: { chargePointId, connectorId: connIdNum, status: "Preparing" },
-        });
-      });
-    } else if (status === "Charging") {
-      getSubscribedPushTokens(chargePointId).then((tokens) => {
-        const gunName = connIdNum === 2 ? "Gun B" : "Gun A";
-        sendPushNotification(tokens, {
-          title: "⚡ Charging Started",
-          body: `Vehicle started charging on ${gunName} at ${chargePointId.toUpperCase()}.`,
-          data: { chargePointId, connectorId: connIdNum, status: "Charging" },
         });
       });
     }
@@ -801,7 +794,8 @@ async function findActiveTx(chargePointId, transactionId) {
  * RTDB: clears the active session and publishes lastCompletedTx so apps can update
  *       their local history cache without reading Firestore.
  */
-export async function saveStopTransaction(transactionId, chargePointId, meterStop, timestamp, reason, pricePerKwh = null) {
+export async function saveStopTransaction(transactionId, chargePointId, meterStop, timestamp, reason, pricePerKwh = null, options = {}) {
+  const { suppressPush = false } = options;
   try {
     const txRef = doc(db, "transactions", String(transactionId));
     const live = await findActiveTx(chargePointId, transactionId);
@@ -952,30 +946,32 @@ export async function saveStopTransaction(transactionId, chargePointId, meterSto
     ).catch(() => {});
 
     // Push Notification: When charging session has completed / stopped
-    getSubscribedPushTokens(chargePointId).then((tokens) => {
-      const gunName = Number(connIdStr) === 2 ? "Gun B" : "Gun A";
-      const socText = (socStart && socStop)
-        ? ` (Battery: ${socStart}% → ${socStop}%${socGained ? ` +${socGained}%` : ''})`
-        : (socStop ? ` (Battery: ${socStop}%)` : "");
-      const isPowerLoss = reason === "PowerLoss";
-      sendPushNotification(tokens, {
-        title: isPowerLoss ? "⚠️ Power Lost — Session Saved" : "🛑 Charging Completed",
-        body: isPowerLoss
-          ? `${gunName} stopped due to power/connection loss: ${energyDeliveredKwh} kWh saved${socText} for PKR ${totalCost}.`
-          : `${gunName} finished: ${energyDeliveredKwh} kWh delivered${socText} for PKR ${totalCost}.`,
-        data: {
-          chargePointId,
-          transactionId,
-          energyDeliveredKwh,
-          cost: totalCost,
-          socStart,
-          socStop,
-          socGained,
-          reason: reason || "Local",
-          status: "Completed",
-        },
+    if (!suppressPush) {
+      getSubscribedPushTokens(chargePointId).then((tokens) => {
+        const gunName = Number(connIdStr) === 2 ? "Gun B" : "Gun A";
+        const socText = (socStart && socStop)
+          ? ` (Battery: ${socStart}% → ${socStop}%${socGained ? ` +${socGained}%` : ''})`
+          : (socStop ? ` (Battery: ${socStop}%)` : "");
+        const isPowerLoss = reason === "PowerLoss";
+        sendPushNotification(tokens, {
+          title: isPowerLoss ? "⚠️ Power Lost — Session Saved" : "🛑 Charging Completed",
+          body: isPowerLoss
+            ? `${gunName} stopped due to power/connection loss: ${energyDeliveredKwh} kWh saved${socText} for PKR ${totalCost}.`
+            : `${gunName} finished: ${energyDeliveredKwh} kWh delivered${socText} for PKR ${totalCost}.`,
+          data: {
+            chargePointId,
+            transactionId,
+            energyDeliveredKwh,
+            cost: totalCost,
+            socStart,
+            socStop,
+            socGained,
+            reason: reason || "Local",
+            status: "Completed",
+          },
+        });
       });
-    });
+    }
 
     console.log(
       `[Hybrid] Stopped transaction #${transactionId}: ${energyDeliveredKwh} kWh delivered, SoC: ${socStart ?? '--'}% -> ${socStop ?? '--'}%, Total: PKR ${totalCost}`

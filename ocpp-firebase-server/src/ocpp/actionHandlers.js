@@ -16,6 +16,13 @@ let nextTxId = Date.now() % 1000000;
 // Prevents duplicate transaction IDs when charger retries StartTransaction every 5s while Firebase is still writing
 const recentStartTxByConnector = new Map();
 
+function isStaleReplayTimestamp(ts, maxAgeMs = 3 * 60 * 1000) {
+  if (!ts) return false;
+  const ms = new Date(ts).getTime();
+  if (!Number.isFinite(ms)) return false;
+  return Date.now() - ms > maxAgeMs;
+}
+
 /**
  * Evaluates session limits with GSM predictive latency compensation.
  * Uses strictly '>=' (never '==') so large energy or price steps never bypass the limit.
@@ -159,7 +166,11 @@ export const actionHandlers = {
    * Connector status change (Available, Preparing, Charging, Faulted...)
    */
   async StatusNotification(chargePointId, payload) {
-    const { connectorId, status, errorCode, info } = payload;
+    const { connectorId, status, errorCode, info, timestamp } = payload;
+    if (isStaleReplayTimestamp(timestamp)) {
+      console.log(`[OCPP Replay] Ignored stale StatusNotification from ${chargePointId} [${connectorId}]: ${status} (${timestamp})`);
+      return {};
+    }
     console.log(`[OCPP] StatusNotification from ${chargePointId} [Connector ${connectorId}]: ${status}`);
     saveConnectorStatus(chargePointId, connectorId, status, errorCode, info).catch((err) =>
       console.warn(`[OCPP] Async saveConnectorStatus warning: ${err.message}`)
@@ -349,9 +360,10 @@ export const actionHandlers = {
    */
   async StopTransaction(chargePointId, payload) {
     const { transactionId, meterStop, timestamp, reason } = payload;
+    const isReplay = isStaleReplayTimestamp(timestamp);
 
     console.log(
-      `[OCPP] StopTransaction on ${chargePointId}, TxId: ${transactionId}, MeterStop: ${meterStop}, Reason: ${reason}`
+      `[OCPP] StopTransaction on ${chargePointId}, TxId: ${transactionId}, MeterStop: ${meterStop}, Reason: ${reason}${isReplay ? " [REPLAY]" : ""}`
     );
 
     // Clear in-memory start cache for any connector matching this transactionId
@@ -367,18 +379,21 @@ export const actionHandlers = {
       meterStop,
       timestamp,
       reason,
-      null // Uses charger's configured tariffRate from Firestore
+      null, // Uses charger's configured tariffRate from Firestore
+      { suppressPush: isReplay }
     );
 
     const targetConnId = result?.connectorId || 1;
     recentStartTxByConnector.delete(`${String(chargePointId).toLowerCase()}_${targetConnId}`);
-    setTimeout(async () => {
-      try {
-        const { ocppServer } = await import("./OCPPServer.js");
-        await ocppServer.unlockConnector(chargePointId, targetConnId);
-        console.log(`[OCPP] Auto-unlocked cable for [${chargePointId}] on connector ${targetConnId} after stop`);
-      } catch (_e) {}
-    }, 1000);
+    if (!isReplay) {
+      setTimeout(async () => {
+        try {
+          const { ocppServer } = await import("./OCPPServer.js");
+          await ocppServer.unlockConnector(chargePointId, targetConnId);
+          console.log(`[OCPP] Auto-unlocked cable for [${chargePointId}] on connector ${targetConnId} after stop`);
+        } catch (_e) {}
+      }, 1000);
+    }
 
     return {
       idTagInfo: {
@@ -392,6 +407,10 @@ export const actionHandlers = {
    */
   async MeterValues(chargePointId, payload) {
     const { connectorId, transactionId, meterValue } = payload;
+    const firstTs = Array.isArray(meterValue) && meterValue[0]?.timestamp ? meterValue[0].timestamp : null;
+    if (isStaleReplayTimestamp(firstTs)) {
+      return {};
+    }
 
     const telemetry = {
       powerKw: 0,

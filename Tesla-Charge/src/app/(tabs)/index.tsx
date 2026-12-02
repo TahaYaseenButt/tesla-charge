@@ -190,8 +190,13 @@ export default function HomeScreen() {
           prevStatus2Ref.current = c2.status;
         }
 
-        const active = data.activeTransaction || live.activeTransaction || c1?.activeTx || c2?.activeTx;
-        if (active && (active.status === 'Charging' || Number(active.currentPowerKw || 0) > 0)) {
+        const active =
+          (c1?.status === 'Charging' ? c1?.activeTx : null) ||
+          (c2?.status === 'Charging' ? c2?.activeTx : null) ||
+          data.activeTransaction ||
+          live.activeTransaction ||
+          null;
+        if (active && (c1?.status === 'Charging' || c2?.status === 'Charging') && (active.status === 'Charging' || Number(active.currentPowerKw || 0) > 0)) {
           setActiveTxData(active);
           saveLocalActiveTx(CHARGER_ID, active);
           const txIdStr = String(active.transactionId || active.transaction_id || active.id || '');

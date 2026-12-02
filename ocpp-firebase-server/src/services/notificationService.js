@@ -3,6 +3,9 @@
  * Sends remote push notifications directly to user devices via Expo Push API
  */
 
+const recentNotifCache = new Map();
+const chargerBurstWindow = new Map();
+
 export async function sendPushNotification(pushTokens, { title, body, data = {} }) {
   if (!pushTokens || pushTokens.length === 0) return;
 
@@ -11,6 +14,30 @@ export async function sendPushNotification(pushTokens, { title, body, data = {} 
   );
 
   if (validTokens.length === 0) return;
+
+  const now = Date.now();
+  const cpId = String(data?.chargePointId || "global").toLowerCase();
+  const dedupeKey = `${cpId}::${title}::${data?.connectorId || ""}::${data?.transactionId || ""}`;
+
+  // Deduplicate identical alerts within 20 seconds
+  const lastSent = recentNotifCache.get(dedupeKey);
+  if (lastSent && now - lastSent < 20000) {
+    return;
+  }
+
+  // Burst protection: max 3 push notifications per charger in any 15-second window
+  const burst = chargerBurstWindow.get(cpId) || { count: 0, windowStart: now };
+  if (now - burst.windowStart > 15000) {
+    burst.count = 0;
+    burst.windowStart = now;
+  }
+  if (burst.count >= 3) {
+    console.warn(`[Push RateLimit] Suppressed burst notification "${title}" for [${cpId}]`);
+    return;
+  }
+  burst.count += 1;
+  chargerBurstWindow.set(cpId, burst);
+  recentNotifCache.set(dedupeKey, now);
 
   const messages = validTokens.map((to) => ({
     to,

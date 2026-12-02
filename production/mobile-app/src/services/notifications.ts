@@ -162,6 +162,10 @@ export async function registerForPushNotificationsAsync(userId?: string, charger
   return token;
 }
 
+const recentLocalNotifMap = new Map<string, number>();
+let localBurstWindowStart = 0;
+let localBurstCount = 0;
+
 /**
  * Trigger local notification on device (fires whenever app is in background / screen off)
  */
@@ -169,6 +173,23 @@ export async function scheduleLocalNotification(title: string, body: string, dat
   if (AppState.currentState === 'active' && !data?.allowInForeground) {
     return;
   }
+
+  const now = Date.now();
+  const dedupeKey = `${title}::${body}`;
+  const lastFired = recentLocalNotifMap.get(dedupeKey);
+  if (lastFired && now - lastFired < 25000) {
+    return;
+  }
+
+  if (now - localBurstWindowStart > 15000) {
+    localBurstWindowStart = now;
+    localBurstCount = 0;
+  }
+  if (localBurstCount >= 3) {
+    return;
+  }
+  localBurstCount += 1;
+  recentLocalNotifMap.set(dedupeKey, now);
 
   try {
     const { status } = await Notifications.getPermissionsAsync();
@@ -319,6 +340,13 @@ export function startBackgroundNotificationMonitor(chargerId: string = 'charger1
 
     const live = payload.live || payload;
     const chargerObj = payload.charger || live.charger || {};
+    const isConnected =
+      typeof payload.isConnected === 'boolean'
+        ? payload.isConnected
+        : String(chargerObj.status || '').toLowerCase() === 'online';
+
+    // Do not fire local transition notifications while charger is offline or reconnecting
+    if (!isConnected) return;
     const rawConnectors = payload.connectors || live.connectors || [];
     const connectorsList = Array.isArray(rawConnectors)
       ? rawConnectors
