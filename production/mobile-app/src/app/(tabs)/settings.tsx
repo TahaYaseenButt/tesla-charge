@@ -19,7 +19,6 @@ import { apiRequest } from '@/config/api';
 import { useAuth } from '@/config/auth';
 import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
 import {
-  scheduleDelayedTestNotification,
   getNotificationsEnabled,
   setNotificationsEnabled,
 } from '@/services/notifications';
@@ -72,7 +71,7 @@ export default function SettingsScreen() {
   const [manualMode, setManualMode] = useState<boolean>(false);
   const [manualId, setManualId] = useState<string>('');
 
-  const appVersion = '1.0.8';
+  const appVersion = '1.0.9';
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [updateReady, setUpdateReady] = useState<boolean>(false);
   const [pushEnabled, setPushEnabled] = useState<boolean>(true);
@@ -402,7 +401,7 @@ export default function SettingsScreen() {
               )}
             </TouchableOpacity>
 
-            <View style={[styles.row, styles.rowDivider]}>
+            <View style={styles.row}>
               <Text style={styles.rowLabel}>Push notifications</Text>
               <Switch
                 value={pushEnabled}
@@ -412,22 +411,6 @@ export default function SettingsScreen() {
                 thumbColor="#FFFFFF"
               />
             </View>
-
-            <TouchableOpacity
-              style={styles.row}
-              onPress={async () => {
-                if (!pushEnabled) {
-                  Alert.alert('Notifications off', 'Turn on push notifications first.');
-                  return;
-                }
-                const ok = await scheduleDelayedTestNotification(5);
-                Alert.alert(ok ? 'Scheduled (5s)' : 'Disabled');
-              }}
-              activeOpacity={0.6}
-            >
-              <Text style={styles.rowLabel}>Test alert</Text>
-              <Text style={styles.chevron}>›</Text>
-            </TouchableOpacity>
           </View>
 
           {/* Account Group */}

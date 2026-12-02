@@ -21,7 +21,6 @@ import {
 } from '@/services/storage';
 import { DashboardSkeleton } from '@/components/skeleton';
 import { useSimulator } from '@/config/simulator';
-import { SimulatorButton, SimulatorModal } from '@/components/SimulatorModal';
 import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
 import { AnimatedMetricValue } from '@/components/motion/MotionGraphics';
 import { UI, useHeaderTopPadding } from '@/constants/theme';
@@ -93,7 +92,6 @@ export default function HomeScreen() {
   const [liveAccumulatedB, setLiveAccumulatedB] = useState<number>(0);
 
   const { isSimulating, gunA: simGunA, gunB: simGunB } = useSimulator();
-  const [simModalVisible, setSimModalVisible] = useState(false);
 
   const prevStatus1Ref = useRef<string | null>(null);
   const prevStatus2Ref = useRef<string | null>(null);
@@ -694,8 +692,6 @@ export default function HomeScreen() {
               <Text style={styles.liveDotText}>{isOnline ? 'Online' : 'Offline'}</Text>
             </View>
           </View>
-
-          <SimulatorButton onOpen={() => setSimModalVisible(true)} />
         </View>
 
         {/* Main Content */}
@@ -963,8 +959,6 @@ export default function HomeScreen() {
             )}
           </View>
         </View>
-
-        <SimulatorModal visible={simModalVisible} onClose={() => setSimModalVisible(false)} />
       </View>
     </SwipeableTabScreen>
   );
