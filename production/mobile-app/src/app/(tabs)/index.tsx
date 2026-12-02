@@ -191,8 +191,8 @@ export default function HomeScreen() {
         }
 
         const active =
-          (c1?.status === 'Charging' ? c1?.activeTx : null) ||
-          (c2?.status === 'Charging' ? c2?.activeTx : null) ||
+          (c1?.status === 'Charging' && c1?.activeTx ? { ...c1.activeTx, connectorId: 1 } : null) ||
+          (c2?.status === 'Charging' && c2?.activeTx ? { ...c2.activeTx, connectorId: 2 } : null) ||
           data.activeTransaction ||
           live.activeTransaction ||
           null;
@@ -355,11 +355,13 @@ export default function HomeScreen() {
     : 0;
   const currentA = isSimulating ? simGunA.current : Number(tel1?.currentL1 || 0);
 
-  const isTxForGunA = (tx: any) =>
-    tx && (Number(tx.connectorId || tx.connector_id) === 1 || (!tx.connectorId && !tx.connector_id));
+  const isTxForGunA = (tx: any) => tx && Number(tx.connectorId || tx.connector_id) === 1;
   const isTxForGunB = (tx: any) => tx && Number(tx.connectorId || tx.connector_id) === 2;
 
-  const txA = activeTx1Data || connector1Data?.activeTx || (isTxForGunA(activeTxData) ? activeTxData : null);
+  const txA =
+    status1 === 'Charging'
+      ? activeTx1Data || connector1Data?.activeTx || (isTxForGunA(activeTxData) ? activeTxData : null)
+      : null;
   const serverCostA = Number(txA?.cost) || (isTxForGunA(activeTxData) ? Number(activeTxData?.cost) : 0) || 0;
   const serverEnergyA =
     Number(txA?.energyDeliveredKwh) ||
@@ -394,7 +396,10 @@ export default function HomeScreen() {
       : 0;
   const currentB = isOnline && !is30kW ? (isSimulating ? simGunB.current : Number(tel2?.currentL1 || 0)) : 0;
 
-  const txB = activeTx2Data || connector2Data?.activeTx || (isTxForGunB(activeTxData) ? activeTxData : null);
+  const txB =
+    status2 === 'Charging'
+      ? activeTx2Data || connector2Data?.activeTx || (isTxForGunB(activeTxData) ? activeTxData : null)
+      : null;
   const serverCostB = Number(txB?.cost) || (isTxForGunB(activeTxData) ? Number(activeTxData?.cost) : 0) || 0;
   const serverEnergyB =
     Number(txB?.energyDeliveredKwh) ||
