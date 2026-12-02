@@ -39,6 +39,49 @@
 </head>
 <body class="min-h-screen flex flex-col bg-white text-[#111111]">
 
+  <!-- Admin Login Gate -->
+  <div id="admin-login-screen" class="fixed inset-0 z-[100] bg-white flex items-center justify-center p-6">
+    <div class="w-full max-w-sm space-y-6">
+      <div class="flex flex-col items-center text-center gap-2">
+        <img src="/assets/images/brand-logo.png" alt="Tesla Charge" class="w-10 h-10 object-contain" onerror="this.src='/assets/images/icon.png'" />
+        <h1 class="text-xl font-bold tracking-tight">Tesla Charge Admin</h1>
+        <p class="text-xs text-[#737373]">Sign in to manage stations and OTA firmware</p>
+      </div>
+      <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="bg-[#F5F5F5] rounded-2xl p-5 space-y-3.5">
+        <div>
+          <label class="block text-[11px] font-bold text-[#737373] mb-1">Email</label>
+          <input
+            type="email"
+            id="login-email"
+            required
+            autocomplete="username"
+            placeholder="admin@tesla.com"
+            class="w-full bg-white border border-[#EBEBEB] rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[#111111]"
+          />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-[#737373] mb-1">Password</label>
+          <input
+            type="password"
+            id="login-password"
+            required
+            autocomplete="current-password"
+            placeholder="••••••••"
+            class="w-full bg-white border border-[#EBEBEB] rounded-xl px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[#111111]"
+          />
+        </div>
+        <div id="login-error" class="hidden text-xs font-semibold text-[#EF4444] bg-[#FEF2F2] rounded-lg px-3 py-2"></div>
+        <button
+          type="submit"
+          id="btn-admin-login"
+          class="w-full py-2.5 rounded-xl bg-[#111111] hover:opacity-85 text-white text-sm font-semibold transition"
+        >
+          Sign In
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- Unified Minimalist Header -->
   <header class="bg-white border-b border-[#EBEBEB] sticky top-0 z-40">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
@@ -76,6 +119,9 @@
         </button>
         <button onclick="refreshActiveView()" class="px-3.5 py-1.5 rounded-full bg-[#111111] hover:opacity-85 text-white text-xs font-semibold transition">
           Refresh
+        </button>
+        <button onclick="handleAdminLogout()" id="btn-admin-logout" title="Sign out" class="px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#FEF2F2] hover:text-[#EF4444] text-[#737373] text-xs font-semibold transition">
+          Logout
         </button>
       </div>
     </div>
@@ -228,17 +274,18 @@
     <!-- VIEW 3: FIRMWARE UPGRADE (OTA)                            -->
     <!-- ========================================================= -->
     <div id="view-firmware" class="hidden flex-col gap-5 pb-10">
-      <!-- Target Station & Current Versions -->
+      <!-- 1. Fleet Firmware Overview & Target Station Subsystems -->
       <section class="border border-[#EBEBEB] rounded-2xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
-            <span class="text-sm font-bold">Station</span>
+            <span class="text-sm font-bold">Station Firmware</span>
             <select id="fw-charger-select" onchange="renderFirmwareChargerState()" class="bg-[#F5F5F5] rounded-lg px-3.5 py-2 text-xs font-bold focus:outline-none">
             </select>
             <span id="fw-online-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F5F5F5] text-[#737373]">Offline</span>
+            <span id="fw-model-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F5F5F5] text-[#111111]">--</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="text-xs text-[#737373]">Status</span>
+            <span class="text-xs text-[#737373]">OTA Status</span>
             <span id="fw-status-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F5F5F5] text-[#111111]">Idle</span>
           </div>
         </div>
@@ -263,12 +310,49 @@
         </div>
       </section>
 
-      <!-- Upload & Dispatch Upgrade -->
+      <!-- 2. Upload & Register Firmware Package in Library -->
       <section class="border border-[#EBEBEB] rounded-2xl p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <span class="text-sm font-bold">Upgrade</span>
-          <label class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold cursor-pointer transition">
-            <span id="fw-upload-label">Upload File</span>
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold">Upload Firmware to Library</h3>
+            <p class="text-[11px] text-[#737373]">Save firmware with model compatibility to deploy across multiple chargers</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <div class="sm:col-span-4">
+            <label class="block text-[11px] font-semibold text-[#737373] mb-1">Firmware Name</label>
+            <input type="text" id="fw-meta-title" placeholder="e.g. DC 240kW Controller Pack" class="w-full bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs font-medium focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-semibold text-[#737373] mb-1">Version</label>
+            <input type="text" id="fw-meta-version" placeholder="e.g. v2.4.1" class="w-full bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs mono font-semibold focus:outline-none" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-[11px] font-semibold text-[#737373] mb-1">Subsystem</label>
+            <select id="fw-meta-subsystem" class="w-full bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none">
+              <option value="Full Bundle">Full Bundle</option>
+              <option value="Controller">Controller</option>
+              <option value="OCPP">OCPP Module</option>
+              <option value="CCS">CCS Module</option>
+              <option value="HMI">HMI Display</option>
+            </select>
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-[11px] font-semibold text-[#737373] mb-1">Supported Chargers</label>
+            <div class="flex flex-wrap gap-1.5" id="fw-model-chips">
+              <button type="button" onclick="toggleModelChip(this, '240kW')" data-model="240kW" class="fw-model-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#111111] text-white transition">240kW</button>
+              <button type="button" onclick="toggleModelChip(this, '60kW')" data-model="60kW" class="fw-model-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#F5F5F5] text-[#737373] transition">60kW</button>
+              <button type="button" onclick="toggleModelChip(this, '30kW')" data-model="30kW" class="fw-model-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#F5F5F5] text-[#737373] transition">30kW</button>
+              <button type="button" onclick="toggleModelChip(this, 'All')" data-model="All" class="fw-model-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#F5F5F5] text-[#737373] transition">All</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+          <input type="text" id="fw-meta-notes" placeholder="Release notes / changelog (optional)" class="sm:col-span-8 bg-[#F5F5F5] rounded-lg px-3.5 py-2.5 text-xs focus:outline-none" />
+          <label class="sm:col-span-4 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#111111] hover:opacity-85 text-white text-xs font-semibold cursor-pointer transition">
+            <span id="fw-upload-label">Choose File &amp; Save to Library</span>
             <input type="file" id="fw-file-input" class="hidden" onchange="uploadFirmwareFile(this)" />
           </label>
         </div>
@@ -277,44 +361,88 @@
           <div id="fw-upload-progress-bar" class="bg-[#0095F6] h-full w-0 transition-all"></div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-          <input
-            type="text"
-            id="fw-url-input"
-            placeholder="http:// or ftp:// firmware URL"
-            class="sm:col-span-8 bg-[#F5F5F5] rounded-lg px-3.5 py-2.5 text-xs mono text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
-          />
-          <input
-            type="number"
-            id="fw-retries-input"
-            value="3"
-            min="1"
-            max="10"
-            title="Retries"
-            placeholder="Retries"
-            class="sm:col-span-2 bg-[#F5F5F5] rounded-lg px-3 py-2.5 text-xs font-semibold text-center focus:outline-none"
-          />
-          <button onclick="triggerFirmwareUpdate()" id="btn-fw-update" class="sm:col-span-2 py-2.5 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
-            Update
-          </button>
-        </div>
-
         <div id="fw-feedback" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
       </section>
 
-      <!-- Hosted Firmware Files -->
+      <!-- 3. Saved Firmware Library -->
       <section class="border border-[#EBEBEB] rounded-2xl overflow-hidden">
-        <div class="px-5 py-3.5 border-b border-[#EBEBEB] flex items-center justify-between">
-          <span class="text-xs font-bold text-[#737373]">Files (<span id="fw-files-count">0</span>)</span>
+        <div class="px-5 py-3.5 border-b border-[#EBEBEB] flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-bold">Firmware Library (<span id="fw-files-count">0</span>)</span>
+            <div class="flex items-center gap-1 bg-[#F5F5F5] p-0.5 rounded-full">
+              <button onclick="setFwFilter('All')" id="fw-filter-All" class="fw-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#111111] text-white">All</button>
+              <button onclick="setFwFilter('240kW')" id="fw-filter-240kW" class="fw-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#737373]">240kW</button>
+              <button onclick="setFwFilter('60kW')" id="fw-filter-60kW" class="fw-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#737373]">60kW</button>
+              <button onclick="setFwFilter('30kW')" id="fw-filter-30kW" class="fw-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#737373]">30kW</button>
+            </div>
+          </div>
           <button onclick="loadFirmwareFiles()" class="text-xs font-semibold text-[#0095F6]">Refresh</button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[#EBEBEB] text-[11px] text-[#737373] bg-[#FAFAFA]">
+                <th class="p-3.5 font-semibold">Package</th>
+                <th class="p-3.5 font-semibold">Supported Chargers</th>
+                <th class="p-3.5 font-semibold">Size / SHA-256</th>
+                <th class="p-3.5 font-semibold">Deploys</th>
+                <th class="p-3.5 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
             <tbody id="fw-files-tbody" class="divide-y divide-[#EBEBEB]">
             </tbody>
           </table>
         </div>
       </section>
+
+      <!-- 4. Fleet Rollout Status & Quick Custom URL -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <section class="lg:col-span-7 border border-[#EBEBEB] rounded-2xl overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-[#EBEBEB] flex items-center justify-between">
+            <span class="text-xs font-bold">OTA Deployment History (<span id="fw-deployments-count">0</span>)</span>
+          </div>
+          <div class="overflow-x-auto max-h-72 overflow-y-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-[#EBEBEB] text-[11px] text-[#737373] bg-[#FAFAFA]">
+                  <th class="p-3 font-semibold">Time</th>
+                  <th class="p-3 font-semibold">Station</th>
+                  <th class="p-3 font-semibold">Firmware</th>
+                  <th class="p-3 font-semibold text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody id="fw-deployments-tbody" class="divide-y divide-[#EBEBEB]">
+                <tr><td colspan="4" class="p-5 text-center text-[#A3A3A3]">No deployments yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="lg:col-span-5 border border-[#EBEBEB] rounded-2xl p-5 space-y-3">
+          <span class="text-xs font-bold">Quick URL Dispatch (Selected Station)</span>
+          <input
+            type="text"
+            id="fw-url-input"
+            placeholder="http:// or ftp:// firmware URL"
+            class="w-full bg-[#F5F5F5] rounded-lg px-3.5 py-2.5 text-xs mono text-[#111111] placeholder-[#A3A3A3] focus:outline-none"
+          />
+          <div class="grid grid-cols-12 gap-2">
+            <input
+              type="number"
+              id="fw-retries-input"
+              value="3"
+              min="1"
+              max="10"
+              title="Retries"
+              placeholder="Retries"
+              class="col-span-4 bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs font-semibold text-center focus:outline-none"
+            />
+            <button onclick="triggerFirmwareUpdate()" id="btn-fw-update" class="col-span-8 py-2 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
+              Dispatch to Station
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
 
     <!-- ========================================================= -->
@@ -662,6 +790,95 @@
         <button onclick="applySimPreset('gun_a_charging')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Single Charging</button>
         <button onclick="applySimPreset('vehicle_connected')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Plugged</button>
         <button onclick="applySimPreset('offline')" class="w-full text-left px-4 py-3 hover:bg-[#EAEAEA] transition">Offline</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OTA Multi-Charger Deploy Modal -->
+  <div id="ota-deploy-modal" class="fixed inset-0 z-50 bg-black/45 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-lg border border-[#EBEBEB] overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-5 py-4 border-b border-[#EBEBEB] flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold" id="deploy-modal-title">Deploy Firmware</h3>
+          <p class="text-[11px] text-[#737373]" id="deploy-modal-sub">--</p>
+        </div>
+        <button onclick="closeOtaDeployModal()" class="text-[#737373] hover:text-[#111111] text-sm font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-[#737373] mb-1">Protocol</label>
+            <select id="deploy-protocol" class="w-full bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none">
+              <option value="http">HTTP (Direct)</option>
+              <option value="ftp">FTP Mirror</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-[#737373] mb-1">Retries</label>
+            <input type="number" id="deploy-retries" value="3" min="1" max="10" class="w-full bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold">Target Chargers</span>
+          <button type="button" onclick="selectCompatibleOnlineChargers()" class="text-[11px] font-semibold text-[#0095F6] hover:underline">
+            Select compatible online
+          </button>
+        </div>
+
+        <div id="deploy-chargers-list" class="space-y-1.5 max-h-60 overflow-y-auto"></div>
+        <div id="deploy-modal-feedback" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-[#EBEBEB] flex items-center justify-end gap-2">
+        <button onclick="closeOtaDeployModal()" class="px-4 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold">Cancel</button>
+        <button onclick="executeBatchFirmwareDeploy()" id="btn-deploy-confirm" class="px-4 py-2 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold">
+          Deploy to Selected
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OTA Edit Firmware Metadata Modal -->
+  <div id="ota-edit-modal" class="fixed inset-0 z-50 bg-black/45 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md border border-[#EBEBEB] overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#EBEBEB] flex items-center justify-between">
+        <h3 class="text-sm font-bold">Edit Firmware Info</h3>
+        <button onclick="closeOtaEditModal()" class="text-[#737373] hover:text-[#111111] text-sm font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <input type="hidden" id="edit-fw-filename" />
+        <div>
+          <label class="block text-[11px] font-semibold text-[#737373] mb-1">Firmware Name</label>
+          <input type="text" id="edit-fw-title" class="w-full bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs font-medium focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-[#737373] mb-1">Version</label>
+            <input type="text" id="edit-fw-version" class="w-full bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs mono font-semibold focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-[#737373] mb-1">Subsystem</label>
+            <select id="edit-fw-subsystem" class="w-full bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none">
+              <option value="Full Bundle">Full Bundle</option>
+              <option value="Controller">Controller</option>
+              <option value="OCPP">OCPP Module</option>
+              <option value="CCS">CCS Module</option>
+              <option value="HMI">HMI Display</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-[#737373] mb-1">Supported Models (comma-separated: 240kW, 60kW, 30kW, or All)</label>
+          <input type="text" id="edit-fw-models" class="w-full bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-[#737373] mb-1">Release Notes</label>
+          <input type="text" id="edit-fw-notes" class="w-full bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs focus:outline-none" />
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-[#EBEBEB] flex items-center justify-end gap-2">
+        <button onclick="closeOtaEditModal()" class="px-4 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-xs font-semibold">Cancel</button>
+        <button onclick="saveOtaMetadataEdit()" class="px-4 py-2 rounded-lg bg-[#111111] hover:opacity-85 text-white text-xs font-semibold">Save</button>
       </div>
     </div>
   </div>
@@ -1632,6 +1849,50 @@
       return out;
     }
 
+    let firmwareDeployments = [];
+    let selectedUploadModels = ['240kW'];
+    let fwModelFilter = 'All';
+    let activeDeployFw = null;
+
+    function toggleModelChip(btn, model) {
+      if (model === 'All') {
+        selectedUploadModels = ['All'];
+      } else {
+        selectedUploadModels = selectedUploadModels.filter(m => m !== 'All');
+        if (selectedUploadModels.includes(model)) {
+          selectedUploadModels = selectedUploadModels.filter(m => m !== model);
+          if (!selectedUploadModels.length) selectedUploadModels = ['All'];
+        } else {
+          selectedUploadModels.push(model);
+        }
+      }
+      document.querySelectorAll('.fw-model-chip').forEach(el => {
+        const m = el.getAttribute('data-model');
+        const active = selectedUploadModels.includes(m);
+        el.className = `fw-model-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
+          active ? 'bg-[#111111] text-white' : 'bg-[#F5F5F5] text-[#737373]'
+        }`;
+      });
+    }
+
+    function setFwFilter(model) {
+      fwModelFilter = model;
+      document.querySelectorAll('.fw-filter-btn').forEach(el => {
+        const isAct = el.id === `fw-filter-${model}`;
+        el.className = `fw-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+          isAct ? 'bg-[#111111] text-white' : 'text-[#737373]'
+        }`;
+      });
+      renderFirmwareFilesTable();
+    }
+
+    function isModelCompatible(fwModels, chargerCategory) {
+      const list = Array.isArray(fwModels) ? fwModels : ['All'];
+      if (list.includes('All')) return true;
+      const cat = String(chargerCategory || '').toLowerCase();
+      return list.some(m => cat.includes(String(m).toLowerCase()));
+    }
+
     function renderFirmwareChargerState() {
       const selId = document.getElementById('fw-charger-select')?.value;
       const c = chargers.find(item => item.id === selId) || chargers[0];
@@ -1642,6 +1903,9 @@
       onlinePill.className = `px-2.5 py-1 rounded-full text-[11px] font-semibold ${
         c.isOnline ? 'bg-[#ECFDF5] text-[#059669]' : 'bg-[#F5F5F5] text-[#737373]'
       }`;
+
+      const modelPill = document.getElementById('fw-model-pill');
+      if (modelPill) modelPill.textContent = c.category || c.model || '--';
 
       const fwStatus = c.firmwareStatus || 'Idle';
       const statusPill = document.getElementById('fw-status-pill');
@@ -1661,11 +1925,12 @@
       const btnUpdate = document.getElementById('btn-fw-update');
       if (btnUpdate) {
         btnUpdate.disabled = !c.isOnline;
-        btnUpdate.textContent = c.isOnline ? 'Update' : 'Offline';
+        btnUpdate.textContent = c.isOnline ? 'Dispatch to Station' : 'Station Offline';
         btnUpdate.className = c.isOnline
-          ? 'sm:col-span-2 py-2.5 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition'
-          : 'sm:col-span-2 py-2.5 rounded-lg bg-[#F5F5F5] text-[#C7C7C7] text-xs font-semibold cursor-not-allowed select-none';
+          ? 'col-span-8 py-2 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition'
+          : 'col-span-8 py-2 rounded-lg bg-[#F5F5F5] text-[#C7C7C7] text-xs font-semibold cursor-not-allowed select-none';
       }
+      renderFirmwareDeploymentsTable();
     }
 
     function showFwFeedback(msg, isErr = false) {
@@ -1677,46 +1942,272 @@
         : 'p-3 rounded-xl text-xs font-semibold bg-[#ECFDF5] text-[#059669]';
     }
 
+    function renderFirmwareFilesTable() {
+      const tbody = document.getElementById('fw-files-tbody');
+      const filtered = firmwareFiles.filter(f => {
+        if (fwModelFilter === 'All') return true;
+        const models = Array.isArray(f.supportedModels) ? f.supportedModels : ['All'];
+        return models.includes('All') || models.includes(fwModelFilter);
+      });
+      document.getElementById('fw-files-count').textContent = filtered.length;
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-[#A3A3A3]">No saved firmware packages</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(f => {
+        const models = (Array.isArray(f.supportedModels) ? f.supportedModels : ['All'])
+          .map(m => `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F5F5F5] text-[#111111]">${escapeHtml(m)}</span>`)
+          .join(' ');
+        const sizeLabel = f.sizeKB >= 1024 ? `${(f.sizeKB / 1024).toFixed(2)} MB` : `${f.sizeKB} KB`;
+        const shortHash = f.sha256 ? f.sha256.slice(0, 10) : '--';
+        return `
+          <tr class="hover:bg-[#FAFAFA]">
+            <td class="p-3.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-bold text-[#111111]">${escapeHtml(f.title || f.name)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold mono bg-[#EFF6FF] text-[#0095F6]">${escapeHtml(f.version || '1.0.0')}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F5F5F5] text-[#737373]">${escapeHtml(f.subsystem || 'Full Bundle')}</span>
+              </div>
+              <div class="text-[11px] text-[#737373] mono mt-0.5">${escapeHtml(f.name)}</div>
+              ${f.notes ? `<div class="text-[11px] text-[#525252] mt-1">${escapeHtml(f.notes)}</div>` : ''}
+            </td>
+            <td class="p-3.5 whitespace-nowrap">${models}</td>
+            <td class="p-3.5 tabular">
+              <div class="font-semibold text-[#111111]">${sizeLabel}</div>
+              <div class="text-[10px] text-[#737373] mono">${shortHash}</div>
+            </td>
+            <td class="p-3.5 tabular font-semibold text-[#737373]">${Number(f.deployCount || 0)}×</td>
+            <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
+              <button onclick="openOtaDeployModal('${escapeHtml(f.name)}')" class="px-3 py-1.5 rounded-lg bg-[#0095F6] hover:opacity-90 text-white font-semibold">
+                Deploy
+              </button>
+              <button onclick="openOtaEditModal('${escapeHtml(f.name)}')" class="px-2.5 py-1.5 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] font-semibold">
+                Edit
+              </button>
+              <button onclick="selectFirmwareUrl('${escapeHtml(f.httpUrl)}')" class="px-2.5 py-1.5 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] font-semibold" title="Copy HTTP URL to Quick Dispatch">
+                URL
+              </button>
+              <button onclick="deleteFirmwareFile('${escapeHtml(f.name)}')" class="px-2.5 py-1.5 rounded-lg bg-[#FEF2F2] text-[#EF4444] font-semibold">
+                Delete
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderFirmwareDeploymentsTable() {
+      const tbody = document.getElementById('fw-deployments-tbody');
+      if (!tbody) return;
+      document.getElementById('fw-deployments-count').textContent = firmwareDeployments.length;
+      if (!firmwareDeployments.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="p-5 text-center text-[#A3A3A3]">No deployments yet</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = firmwareDeployments.slice(0, 20).map(d => {
+        const liveCharger = chargers.find(c => c.id.toLowerCase() === String(d.chargePointId || '').toLowerCase());
+        const liveStatus = (d.status === 'Dispatched' && liveCharger?.firmwareStatus) ? liveCharger.firmwareStatus : (d.status || 'Dispatched');
+        const isErr = String(liveStatus).toLowerCase().includes('fail');
+        const isOk = ['Installed', 'Downloaded'].includes(liveStatus);
+        const pillCls = isErr
+          ? 'bg-[#FEF2F2] text-[#EF4444]'
+          : isOk
+          ? 'bg-[#ECFDF5] text-[#059669]'
+          : 'bg-[#EFF6FF] text-[#0095F6]';
+        const timeStr = d.dispatchedAt ? new Date(d.dispatchedAt).toLocaleString() : '--';
+        return `
+          <tr>
+            <td class="p-3 text-[#737373] whitespace-nowrap">${escapeHtml(timeStr)}</td>
+            <td class="p-3 font-bold">${escapeHtml(d.chargePointId || '--')}</td>
+            <td class="p-3">
+              <span class="font-semibold">${escapeHtml(d.title || d.fileName || 'Custom')}</span>
+              ${d.version && d.version !== '--' ? `<span class="mono text-[10px] text-[#737373] ml-1">${escapeHtml(d.version)}</span>` : ''}
+            </td>
+            <td class="p-3 text-right">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pillCls}">${escapeHtml(liveStatus)}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     async function loadFirmwareFiles() {
       const tbody = document.getElementById('fw-files-tbody');
-      if (!tbody.innerHTML.trim()) tbody.innerHTML = renderSkeletonRows(4, 3);
+      if (!tbody.innerHTML.trim()) tbody.innerHTML = renderSkeletonRows(5, 3);
       try {
         const res = await fetch('/api/firmware/files');
         const data = await res.json();
         if (!data.success) return;
         firmwareFiles = data.files || [];
-        document.getElementById('fw-files-count').textContent = firmwareFiles.length;
+        firmwareDeployments = data.deployments || [];
+        renderFirmwareFilesTable();
+        renderFirmwareDeploymentsTable();
+      } catch (_e) {}
+    }
 
-        if (!firmwareFiles.length) {
-          tbody.innerHTML = `<tr><td class="p-6 text-center text-[#A3A3A3]">None</td></tr>`;
-          return;
+    function openOtaDeployModal(fileName) {
+      const fw = firmwareFiles.find(f => f.name === fileName);
+      if (!fw) return;
+      activeDeployFw = fw;
+      document.getElementById('deploy-modal-title').textContent = `Deploy ${fw.title || fw.name} (${fw.version || '1.0.0'})`;
+      document.getElementById('deploy-modal-sub').textContent = `Supported: ${(fw.supportedModels || ['All']).join(', ')} · ${fw.subsystem || 'Full Bundle'}`;
+      const fb = document.getElementById('deploy-modal-feedback');
+      fb.classList.add('hidden');
+
+      const listEl = document.getElementById('deploy-chargers-list');
+      listEl.innerHTML = chargers.map(c => {
+        const compat = isModelCompatible(fw.supportedModels, c.category);
+        const disabled = !c.isOnline;
+        return `
+          <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${
+            disabled ? 'border-[#F0F0F0] bg-[#FAFAFA] opacity-60 cursor-not-allowed' : 'border-[#EBEBEB] hover:border-[#111111] cursor-pointer'
+          }">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input
+                type="checkbox"
+                class="deploy-charger-cb rounded"
+                value="${escapeHtml(c.id)}"
+                data-compat="${compat ? '1' : '0'}"
+                data-online="${c.isOnline ? '1' : '0'}"
+                ${disabled ? 'disabled' : (compat ? 'checked' : '')}
+              />
+              <div class="min-w-0">
+                <div class="text-xs font-bold truncate">${escapeHtml(c.id)} <span class="text-[#737373] font-medium">· ${escapeHtml(c.category || c.model || '--')}</span></div>
+                <div class="text-[10px] text-[#737373] mono truncate">Current: ${escapeHtml(c.firmwareVersion || '--')}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${!compat ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#B45309]">Model mismatch</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ECFDF5] text-[#059669]">Compatible</span>'}
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${c.isOnline ? 'bg-[#ECFDF5] text-[#059669]' : 'bg-[#F5F5F5] text-[#737373]'}">${c.isOnline ? 'Online' : 'Offline'}</span>
+            </div>
+          </label>
+        `;
+      }).join('');
+
+      const modal = document.getElementById('ota-deploy-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeOtaDeployModal() {
+      const modal = document.getElementById('ota-deploy-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeDeployFw = null;
+    }
+
+    function selectCompatibleOnlineChargers() {
+      document.querySelectorAll('.deploy-charger-cb').forEach(cb => {
+        if (!cb.disabled) {
+          cb.checked = cb.getAttribute('data-compat') === '1';
         }
+      });
+    }
 
-        tbody.innerHTML = firmwareFiles.map(f => `
-          <tr class="hover:bg-[#F5F5F5]">
-            <td class="p-3.5 font-semibold mono">${escapeHtml(f.name)}</td>
-            <td class="p-3.5 text-[#737373] tabular">${f.sizeKB} KB</td>
-            <td class="p-3.5 text-[#737373] whitespace-nowrap">${new Date(f.modifiedAt).toLocaleString()}</td>
-            <td class="p-3.5 text-right space-x-1.5 whitespace-nowrap">
-              <button onclick="selectFirmwareUrl('${escapeHtml(f.httpUrl)}')" class="px-2.5 py-1 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] font-semibold">
-                HTTP
-              </button>
-              ${f.ftpUrl ? `
-                <button onclick="selectFirmwareUrl('${escapeHtml(f.ftpUrl)}')" class="px-2.5 py-1 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] font-semibold">
-                  FTP
-                </button>
-              ` : ''}
-              <button onclick="deleteFirmwareFile('${escapeHtml(f.name)}')" class="px-2.5 py-1 rounded-lg bg-[#FEF2F2] text-[#EF4444] font-semibold">
-                Delete
-              </button>
-            </td>
-          </tr>
-        `).join('');
+    async function executeBatchFirmwareDeploy() {
+      if (!activeDeployFw) return;
+      const selectedIds = Array.from(document.querySelectorAll('.deploy-charger-cb:checked')).map(cb => cb.value);
+      const fb = document.getElementById('deploy-modal-feedback');
+      if (!selectedIds.length) {
+        fb.textContent = 'Select at least one online charger';
+        fb.className = 'p-3 rounded-xl text-xs font-semibold bg-[#FEF2F2] text-[#EF4444]';
+        fb.classList.remove('hidden');
+        return;
+      }
+      if (!confirm(`Deploy ${activeDeployFw.title} (${activeDeployFw.version}) to ${selectedIds.length} charger(s)?`)) return;
+
+      const btn = document.getElementById('btn-deploy-confirm');
+      btn.disabled = true;
+      btn.textContent = 'Deploying...';
+      try {
+        const protocol = document.getElementById('deploy-protocol').value || 'http';
+        const retries = Number(document.getElementById('deploy-retries').value || 3);
+        const res = await fetch('/api/firmware/deploy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chargerIds: selectedIds,
+            fileName: activeDeployFw.name,
+            protocol,
+            retries,
+            retryInterval: 60,
+          }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          const okCount = (data.results || []).filter(r => r.success).length;
+          const failCount = (data.results || []).length - okCount;
+          fb.textContent = `Dispatched to ${okCount} charger(s)${failCount ? `, ${failCount} failed` : ''}.`;
+          fb.className = failCount
+            ? 'p-3 rounded-xl text-xs font-semibold bg-[#FEF3C7] text-[#B45309]'
+            : 'p-3 rounded-xl text-xs font-semibold bg-[#ECFDF5] text-[#059669]';
+          fb.classList.remove('hidden');
+          loadFirmwareFiles();
+          fetchChargers();
+        } else {
+          fb.textContent = data.error || 'Deploy failed';
+          fb.className = 'p-3 rounded-xl text-xs font-semibold bg-[#FEF2F2] text-[#EF4444]';
+          fb.classList.remove('hidden');
+        }
+      } catch (err) {
+        fb.textContent = err.message;
+        fb.className = 'p-3 rounded-xl text-xs font-semibold bg-[#FEF2F2] text-[#EF4444]';
+        fb.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Deploy to Selected';
+      }
+    }
+
+    function openOtaEditModal(fileName) {
+      const fw = firmwareFiles.find(f => f.name === fileName);
+      if (!fw) return;
+      document.getElementById('edit-fw-filename').value = fw.name;
+      document.getElementById('edit-fw-title').value = fw.title || fw.name;
+      document.getElementById('edit-fw-version').value = fw.version || '1.0.0';
+      document.getElementById('edit-fw-subsystem').value = fw.subsystem || 'Full Bundle';
+      document.getElementById('edit-fw-models').value = (fw.supportedModels || ['All']).join(', ');
+      document.getElementById('edit-fw-notes').value = fw.notes || '';
+      const modal = document.getElementById('ota-edit-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeOtaEditModal() {
+      const modal = document.getElementById('ota-edit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function saveOtaMetadataEdit() {
+      const fileName = document.getElementById('edit-fw-filename').value;
+      const body = {
+        title: document.getElementById('edit-fw-title').value.trim(),
+        version: document.getElementById('edit-fw-version').value.trim(),
+        subsystem: document.getElementById('edit-fw-subsystem').value,
+        supportedModels: document.getElementById('edit-fw-models').value.trim(),
+        notes: document.getElementById('edit-fw-notes').value.trim(),
+      };
+      try {
+        const res = await fetch(`/api/firmware/files/${encodeURIComponent(fileName)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (data.success) {
+          closeOtaEditModal();
+          showFwFeedback(`Updated metadata for ${fileName}`);
+          loadFirmwareFiles();
+        }
       } catch (_e) {}
     }
 
     function selectFirmwareUrl(url) {
       document.getElementById('fw-url-input').value = url;
+      showFwFeedback('URL copied to Quick Dispatch');
     }
 
     function uploadFirmwareFile(input) {
@@ -1727,12 +2218,19 @@
       const bar = document.getElementById('fw-upload-progress-bar');
       const lbl = document.getElementById('fw-upload-label');
 
+      const title = (document.getElementById('fw-meta-title').value || '').trim() || file.name.replace(/\.[^.]+$/, '');
+      const version = (document.getElementById('fw-meta-version').value || '').trim() || '1.0.0';
+      const subsystem = document.getElementById('fw-meta-subsystem').value || 'Full Bundle';
+      const models = selectedUploadModels.join(',');
+      const notes = (document.getElementById('fw-meta-notes').value || '').trim();
+
       wrap.classList.remove('hidden');
       bar.style.width = '0%';
       lbl.textContent = 'Uploading...';
 
+      const qs = new URLSearchParams({ title, version, subsystem, models, notes }).toString();
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `/api/firmware/upload/${encodeURIComponent(file.name)}`, true);
+      xhr.open('POST', `/api/firmware/upload/${encodeURIComponent(file.name)}?${qs}`, true);
       xhr.setRequestHeader('Content-Type', 'application/octet-stream');
 
       xhr.upload.onprogress = (e) => {
@@ -1742,14 +2240,17 @@
       };
 
       xhr.onload = () => {
-        lbl.textContent = 'Upload File';
+        lbl.textContent = 'Choose File & Save to Library';
         setTimeout(() => wrap.classList.add('hidden'), 800);
         input.value = '';
         try {
           const data = JSON.parse(xhr.responseText);
           if (data.success) {
             document.getElementById('fw-url-input').value = data.ftpUrl || data.httpUrl;
-            showFwFeedback(`Uploaded ${data.fileName}`);
+            document.getElementById('fw-meta-title').value = '';
+            document.getElementById('fw-meta-version').value = '';
+            document.getElementById('fw-meta-notes').value = '';
+            showFwFeedback(`Saved ${data.title} (${data.version}) to Firmware Library`);
             loadFirmwareFiles();
           } else {
             showFwFeedback(data.error || 'Upload failed', true);
@@ -1760,7 +2261,7 @@
       };
 
       xhr.onerror = () => {
-        lbl.textContent = 'Upload File';
+        lbl.textContent = 'Choose File & Save to Library';
         wrap.classList.add('hidden');
         showFwFeedback('Network error', true);
       };
@@ -1769,7 +2270,7 @@
     }
 
     async function deleteFirmwareFile(name) {
-      if (!confirm(`Delete ${name}?`)) return;
+      if (!confirm(`Delete ${name} from Firmware Library?`)) return;
       try {
         await fetch(`/api/firmware/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
         loadFirmwareFiles();
@@ -1803,6 +2304,7 @@
         if (data.success) {
           showFwFeedback(`Dispatched to ${chargerId}`);
           fetchChargers();
+          loadFirmwareFiles();
         } else {
           showFwFeedback(data.error || 'Failed', true);
         }
@@ -2154,16 +2656,102 @@
       }
     }
 
-    // Boot
-    fetchChargers();
-    fetchSystemMetrics();
-    setInterval(() => {
-      if (!isSimulating) fetchChargers();
-    }, 3000);
-    setInterval(() => {
+    // Admin Auth Gate & Dashboard Boot
+    let dashboardBooted = false;
+    let chargersPollTimer = null;
+    let metricsPollTimer = null;
+
+    function showLoginGate() {
+      document.getElementById('admin-login-screen').classList.remove('hidden');
+      document.getElementById('admin-login-screen').classList.add('flex');
+    }
+
+    function hideLoginGate() {
+      document.getElementById('admin-login-screen').classList.add('hidden');
+      document.getElementById('admin-login-screen').classList.remove('flex');
+    }
+
+    function startDashboard() {
+      hideLoginGate();
+      if (dashboardBooted) return;
+      dashboardBooted = true;
+      fetchChargers();
       fetchSystemMetrics();
-      if (activeMainView === 'logs') loadDiagnosticsStatusAndFiles();
-    }, 8000);
+      chargersPollTimer = setInterval(() => {
+        if (!isSimulating) fetchChargers();
+      }, 3000);
+      metricsPollTimer = setInterval(() => {
+        fetchSystemMetrics();
+        if (activeMainView === 'logs') loadDiagnosticsStatusAndFiles();
+      }, 8000);
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const email = (document.getElementById('login-email').value || '').trim();
+      const password = document.getElementById('login-password').value || '';
+      const errEl = document.getElementById('login-error');
+      const btn = document.getElementById('btn-admin-login');
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+        if (data.success && data.token) {
+          localStorage.setItem('tc_admin_token', data.token);
+          localStorage.setItem('tc_admin_email', data.email || email);
+          startDashboard();
+        } else {
+          errEl.textContent = data.error || 'Invalid email or password';
+          errEl.classList.remove('hidden');
+        }
+      } catch (_err) {
+        errEl.textContent = 'Network error. Please try again.';
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    }
+
+    async function handleAdminLogout() {
+      localStorage.removeItem('tc_admin_token');
+      localStorage.removeItem('tc_admin_email');
+      try { await fetch('/api/admin/logout', { method: 'POST' }); } catch (_e) {}
+      if (chargersPollTimer) clearInterval(chargersPollTimer);
+      if (metricsPollTimer) clearInterval(metricsPollTimer);
+      dashboardBooted = false;
+      document.getElementById('login-password').value = '';
+      showLoginGate();
+    }
+
+    async function checkAdminSession() {
+      const token = localStorage.getItem('tc_admin_token');
+      if (!token) {
+        showLoginGate();
+        return;
+      }
+      try {
+        const res = await fetch('/api/admin/session', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (data.success && data.authenticated) {
+          startDashboard();
+          return;
+        }
+      } catch (_e) {}
+      localStorage.removeItem('tc_admin_token');
+      showLoginGate();
+    }
+
+    checkAdminSession();
   </script>
 </body>
 </html>
