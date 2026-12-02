@@ -97,7 +97,9 @@
     <div class="card">
       <form id="del-form">
         <label for="email">Registered Account Email</label>
-        <input id="email" type="email" required placeholder="you@example.com" />
+        <input id="email" type="email" required placeholder="you@example.com" autocomplete="email" />
+        <label for="password">Account Password</label>
+        <input id="password" type="password" required minlength="6" placeholder="Enter your password to confirm" autocomplete="current-password" />
         <label for="station">Station ID (optional)</label>
         <input id="station" type="text" placeholder="e.g. charger1" />
         <button type="submit">Request Account Deletion</button>
