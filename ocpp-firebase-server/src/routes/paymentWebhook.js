@@ -512,7 +512,9 @@ apiRouter.get("/chargers", async (_req, res) => {
               energyKwh: t1.energyKwh || (t1.energyWh ? t1.energyWh / 1000 : 0),
               voltage: t1.voltage || 0,
               current: t1.currentL1 || 0,
-              soc: t1.soc || null,
+              soc: ["Charging", "Preparing", "SuspendedEV", "SuspendedEVSE", "Finishing"].includes(status1)
+                ? (t1.soc || null)
+                : null,
               activeTx: live?.activeTx?.["1"] || c1?.activeTx || null,
             },
             ...(images.is30kW
@@ -525,7 +527,9 @@ apiRouter.get("/chargers", async (_req, res) => {
                     energyKwh: t2.energyKwh || (t2.energyWh ? t2.energyWh / 1000 : 0),
                     voltage: t2.voltage || 0,
                     current: t2.currentL1 || 0,
-                    soc: t2.soc || null,
+                    soc: ["Charging", "Preparing", "SuspendedEV", "SuspendedEVSE", "Finishing"].includes(status2)
+                      ? (t2.soc || null)
+                      : null,
                     activeTx: live?.activeTx?.["2"] || c2?.activeTx || null,
                   },
                 }),

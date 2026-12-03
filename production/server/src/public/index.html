@@ -1180,8 +1180,10 @@
         const power2 = isOnline ? Number(c2.powerKw || 0).toFixed(1) : '0.0';
         const energy1 = isOnline ? Number(c1.energyKwh || 0).toFixed(2) : '0.00';
         const energy2 = isOnline ? Number(c2.energyKwh || 0).toFixed(2) : '0.00';
-        const soc1 = isOnline ? c1.soc : null;
-        const soc2 = isOnline ? c2.soc : null;
+        const isPluggedA = isOnline && ['Charging', 'Preparing', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'].includes(status1);
+        const isPluggedB = isOnline && !is30kW && ['Charging', 'Preparing', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'].includes(status2);
+        const soc1 = isPluggedA ? c1.soc : null;
+        const soc2 = isPluggedB ? c2.soc : null;
 
         const isChargingA = isOnline && status1 === 'Charging';
         const isChargingB = isOnline && !is30kW && status2 === 'Charging';
