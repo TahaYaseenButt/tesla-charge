@@ -609,7 +609,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loc ? AsyncStorage.setItem(LOCATION_KEY, JSON.stringify(loc)) : AsyncStorage.removeItem(LOCATION_KEY),
     ]);
 
-    // 1. Sync station ID with local backend server if active
+    // 1. Sync station variant/model directly to server Firestore + RTDB
+    try {
+      await apiRequest(`/api/chargers/${encodeURIComponent(cleanId)}/setup`, {
+        method: 'POST',
+        body: { model, location: loc },
+      });
+    } catch (_e) {}
+
     try {
       await apiRequest('/api/auth/station', {
         method: 'POST',
@@ -649,7 +656,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const saveTariffRate = async (rate: number, curr: string = 'PKR') => {
     const r = Math.max(0, rate);
-    const activeTarget = (chargerId || user?.stationId || 'charger1').trim().toLowerCase();
+    const activeTarget = (chargerId || user?.stationId || user?.defaultChargerId || '').trim().toLowerCase();
+    if (!activeTarget) return;
     setTariffRate(r);
     setCurrency(curr);
     await AsyncStorage.setItem(TARIFF_KEY, String(r));

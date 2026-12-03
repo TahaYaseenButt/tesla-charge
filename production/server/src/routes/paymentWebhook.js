@@ -200,9 +200,67 @@ apiRouter.post("/chargers/:chargePointId/tariff", async (req, res) => {
       },
       { merge: true }
     );
+    try {
+      await update(ref(rtdb, `live/${cleanId}`), {
+        tariffRate: Number(tariffRate),
+        tariffUpdatedAt: getKarachiIso(),
+      });
+    } catch (_e) {}
 
     console.log(`[Tariff Updated] Station [${cleanId}] tariff set to ${tariffRate} PKR/kWh`);
     return res.json({ success: true, tariffRate: Number(tariffRate), chargePointId: cleanId });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * Direct API to save station variant/model & optional location/tariff
+ */
+apiRouter.post("/chargers/:chargePointId/setup", async (req, res) => {
+  const { chargePointId } = req.params;
+  const { model, location, tariffRate } = req.body || {};
+  const cleanId = String(chargePointId || "").trim().toLowerCase();
+  if (!cleanId) {
+    return res.status(400).json({ success: false, error: "chargePointId required" });
+  }
+
+  try {
+    const patch = {
+      chargePointId: cleanId,
+      updatedAt: getKarachiIso(),
+    };
+    if (model && String(model).trim()) {
+      const m = String(model).trim();
+      patch.model = m;
+      patch.displayModel = m;
+      const lower = m.toLowerCase();
+      patch.powerRatingKw = lower.includes("30") ? 30 : lower.includes("240") || lower.includes("220") ? 240 : 60;
+    }
+    if (location !== undefined) {
+      patch.location = location;
+    }
+    if (tariffRate !== undefined && Number(tariffRate) > 0) {
+      patch.tariffRate = Number(tariffRate);
+      patch.tariffUpdatedAt = getKarachiIso();
+    }
+
+    await setDoc(doc(db, "chargers", cleanId), patch, { merge: true });
+    try {
+      const rtdbPatch = {};
+      if (patch.model) {
+        rtdbPatch.model = patch.model;
+        rtdbPatch.displayModel = patch.displayModel;
+        rtdbPatch.powerRatingKw = patch.powerRatingKw;
+      }
+      if (patch.tariffRate) rtdbPatch.tariffRate = patch.tariffRate;
+      if (Object.keys(rtdbPatch).length > 0) {
+        await update(ref(rtdb, `live/${cleanId}`), rtdbPatch);
+      }
+    } catch (_e) {}
+
+    console.log(`[Station Setup] Station [${cleanId}] updated: model=${patch.model || "unchanged"}, tariff=${patch.tariffRate || "unchanged"}`);
+    return res.json({ success: true, chargePointId: cleanId, ...patch });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
