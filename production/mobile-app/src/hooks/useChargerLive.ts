@@ -27,9 +27,9 @@ export interface LiveConnectorData {
 }
 
 export function useChargerLive(chargerId: string) {
-  const cleanId = chargerId?.trim().toLowerCase() || 'charger1';
+  const cleanId = (chargerId || '').trim().toLowerCase();
 
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [isOnline, setIsOnline] = useState<boolean>(false);
   const [lastHeartbeat, setLastHeartbeat] = useState<string | null>(null);
   const [connector1, setConnector1] = useState<LiveConnectorData>({ status: 'Available' });
   const [connector2, setConnector2] = useState<LiveConnectorData>({ status: 'Available' });
@@ -39,6 +39,12 @@ export function useChargerLive(chargerId: string) {
 
   // 1. Initial 0ms Local Storage fetch
   useEffect(() => {
+    setIsOnline(false);
+    setLastHeartbeat(null);
+    setConnector1({ status: 'Available' });
+    setConnector2({ status: 'Available' });
+    if (!cleanId) return;
+
     getLocalChargerData(cleanId).then((c) => {
       if (c?.status) setIsOnline(c.status === 'Online');
       if (c?.lastHeartbeat) setLastHeartbeat(c.lastHeartbeat);
@@ -54,6 +60,10 @@ export function useChargerLive(chargerId: string) {
 
   // 2. Direct Real-Time Server Subscription
   useEffect(() => {
+    if (!cleanId) {
+      setLoading(false);
+      return;
+    }
     const unsub = subscribeToLiveStatus(cleanId, (statusRes) => {
       if (!statusRes) return;
 

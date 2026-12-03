@@ -49,7 +49,7 @@ const AuthContext = createContext<AuthContextType>({
   isAuthenticated: false,
   isLoading: true,
   user: null,
-  chargerId: 'charger1',
+  chargerId: '',
   chargerModel: '',
   stationLocation: null,
   isConfigured: false,

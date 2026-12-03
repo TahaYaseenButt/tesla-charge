@@ -64,7 +64,7 @@ function formatDateKey(date: Date): string {
 export default function HistoryScreen() {
   const headerTop = useHeaderTopPadding();
   const { chargerId, user } = useAuth();
-  const CHARGER_ID = (chargerId || user?.stationId || user?.defaultChargerId || 'charger1')
+  const CHARGER_ID = (chargerId || user?.stationId || user?.defaultChargerId || '')
     .trim()
     .toLowerCase();
 
@@ -265,6 +265,11 @@ export default function HistoryScreen() {
   );
 
   useEffect(() => {
+    setTransactions([]);
+    if (!CHARGER_ID) {
+      setLoading(false);
+      return;
+    }
     let isMounted = true;
 
     getLocalTransactions(CHARGER_ID, user?.uid).then((cached) => {

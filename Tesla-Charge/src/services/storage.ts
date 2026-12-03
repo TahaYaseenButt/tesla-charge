@@ -212,7 +212,10 @@ export async function fetchTransactionsWithCacheStrategy(
   forceRefresh: boolean = false,
   userId?: string
 ): Promise<FetchHistoryResult> {
-  const cleanId = (chargerId || '').trim().toLowerCase() || 'charger1';
+  const cleanId = (chargerId || '').trim().toLowerCase();
+  if (!cleanId) {
+    return { data: [], source: 'local', lastSyncedAt: null };
+  }
 
   // 1. Fast local cache check
   if (!forceRefresh) {

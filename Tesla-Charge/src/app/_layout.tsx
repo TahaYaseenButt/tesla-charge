@@ -46,7 +46,8 @@ function NotificationRegistration() {
   const { user, chargerId } = useAuth();
 
   React.useEffect(() => {
-    const targetCharger = chargerId || 'charger1';
+    const targetCharger = (chargerId || '').trim().toLowerCase();
+    if (!targetCharger) return;
     registerForPushNotificationsAsync(user?.uid, targetCharger);
     const stopMonitor = startBackgroundNotificationMonitor(targetCharger);
     return () => {

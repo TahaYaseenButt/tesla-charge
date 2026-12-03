@@ -124,6 +124,19 @@ export default function HomeScreen() {
   }, [resolveIdentification]);
 
   useEffect(() => {
+    setChargerData(null);
+    setConnector1Data(null);
+    setConnector2Data(null);
+    setActiveTxData(null);
+    setActiveTx1Data(null);
+    setActiveTx2Data(null);
+    setLastCompletedTx(null);
+    setIsWebSocketConnected(false);
+    prevStatus1Ref.current = null;
+    prevStatus2Ref.current = null;
+    prevActiveTxIdRef.current = null;
+    isFirstSyncDoneRef.current = false;
+
     if (!CHARGER_ID || !isAuthenticated) return;
     let isMounted = true;
 

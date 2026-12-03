@@ -80,7 +80,7 @@ export default function AppTabs() {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const { chargerId } = useAuth();
-  const { hasAnyGunConnected } = useChargerLive(chargerId || 'charger1');
+  const { hasAnyGunConnected } = useChargerLive(chargerId || '');
   const pathname = usePathname();
 
   const [activeIndex, setActiveIndex] = useState(0);

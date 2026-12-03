@@ -14,7 +14,7 @@ import {
   fetchTransactionsWithCacheStrategy,
   getLocalTransactions,
 } from '@/services/storage';
-import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
+import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
 import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 type TimeFilter = 'today' | 'week' | 'month' | 'year' | 'all';
@@ -38,7 +38,7 @@ interface MonthSummary {
 export default function RevenueScreen() {
   const headerTop = useHeaderTopPadding();
   const { chargerId: configuredId, user } = useAuth();
-  const CHARGER_ID = (configuredId || user?.stationId || user?.defaultChargerId || 'charger1')
+  const CHARGER_ID = (configuredId || user?.stationId || user?.defaultChargerId || '')
     .trim()
     .toLowerCase();
   const { connector1, connector2 } = useChargerLive(CHARGER_ID);
@@ -67,6 +67,8 @@ export default function RevenueScreen() {
   );
 
   useEffect(() => {
+    setTransactions([]);
+    if (!CHARGER_ID) return;
     let isMounted = true;
 
     getLocalTransactions(CHARGER_ID, user?.uid).then((cached) => {
@@ -282,7 +284,10 @@ export default function RevenueScreen() {
   };
 
   return (
-    <SwipeableTabScreen currentTab="revenue">
+    <SwipeableTabScreen
+      currentTab="revenue"
+      onRefresh={() => loadRevenueData(true)}
+    >
       <View style={styles.container}>
         {/* Unified Top Bar */}
         <View style={[styles.topBar, { paddingTop: headerTop }]}>
@@ -292,17 +297,10 @@ export default function RevenueScreen() {
           </View>
         </View>
 
-        <ScrollView
+        <PullScrollView
           contentContainerStyle={styles.content}
           nestedScrollEnabled
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => loadRevenueData(true)}
-              tintColor={UI.text}
-            />
-          }
         >
           {/* Segmented Time Filter */}
           <View style={styles.segmentedBar}>
@@ -419,7 +417,7 @@ export default function RevenueScreen() {
               ))}
             </View>
           )}
-        </ScrollView>
+        </PullScrollView>
       </View>
     </SwipeableTabScreen>
   );

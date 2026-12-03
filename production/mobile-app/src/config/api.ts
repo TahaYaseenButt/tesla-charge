@@ -99,17 +99,22 @@ export function subscribeToLiveStatus(
   onDataOrErr?: ((data: any) => void) | ((err: any) => void),
   onError?: (err: any) => void
 ): () => void {
-  let cleanId = 'charger1';
+  let cleanId = '';
   let onData: (data: any) => void;
   let errCb: ((err: any) => void) | undefined;
 
   if (typeof chargerIdOrCb === 'string') {
-    cleanId = chargerIdOrCb.trim().toLowerCase() || 'charger1';
+    cleanId = chargerIdOrCb.trim().toLowerCase();
     onData = onDataOrErr as (data: any) => void;
     errCb = onError;
   } else {
     onData = chargerIdOrCb;
     errCb = onDataOrErr as (err: any) => void;
+  }
+
+  // Strict tenant isolation: never fall back to 'charger1' when no chargerId is configured
+  if (!cleanId) {
+    return () => {};
   }
 
   let isSubscribed = true;
@@ -120,13 +125,13 @@ export function subscribeToLiveStatus(
     let res: any = null;
     let pollError: any = null;
 
-    // Multi-tier resilient polling: ensures connectivity even if query parameter or route varies
+    // Strictly scoped polling for cleanId only (never call unscoped /api/status)
     try {
       res = await apiRequest(`/api/status?chargerId=${encodeURIComponent(cleanId)}`, { timeoutMs: 10000 });
     } catch (e1) {
       pollError = e1;
       try {
-        res = await apiRequest('/api/status', { timeoutMs: 8000 });
+        res = await apiRequest(`/api/chargers/${encodeURIComponent(cleanId)}/live`, { timeoutMs: 8000 });
       } catch (e2) {
         pollError = e2;
         try {
@@ -138,6 +143,13 @@ export function subscribeToLiveStatus(
     }
 
     if (res && isSubscribed && onData) {
+      // Guard against cross-charger response leakage
+      const respTarget = String(res.targetChargerId || res.charger?.chargePointId || res.live?.charger?.chargePointId || '')
+        .trim()
+        .toLowerCase();
+      if (respTarget && respTarget !== cleanId) {
+        return;
+      }
       const live = res.live || {};
       const chargerObj = res.charger || live.charger || {};
 

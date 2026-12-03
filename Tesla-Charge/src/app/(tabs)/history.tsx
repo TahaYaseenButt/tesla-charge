@@ -16,7 +16,7 @@ import {
   mergeLocalTransaction,
 } from '@/services/storage';
 import { HistorySkeleton } from '@/components/skeleton';
-import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
+import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
 import { UI, useHeaderTopPadding } from '@/constants/theme';
 
 type FilterMode = 'all' | 'today' | 'day' | 'range' | 'month';
@@ -64,7 +64,7 @@ function formatDateKey(date: Date): string {
 export default function HistoryScreen() {
   const headerTop = useHeaderTopPadding();
   const { chargerId, user } = useAuth();
-  const CHARGER_ID = (chargerId || user?.stationId || user?.defaultChargerId || 'charger1')
+  const CHARGER_ID = (chargerId || user?.stationId || user?.defaultChargerId || '')
     .trim()
     .toLowerCase();
 
@@ -265,6 +265,11 @@ export default function HistoryScreen() {
   );
 
   useEffect(() => {
+    setTransactions([]);
+    if (!CHARGER_ID) {
+      setLoading(false);
+      return;
+    }
     let isMounted = true;
 
     getLocalTransactions(CHARGER_ID, user?.uid).then((cached) => {
@@ -421,7 +426,10 @@ export default function HistoryScreen() {
   const calendarVisible = showCalendar || filterMode === 'day' || filterMode === 'range' || filterMode === 'month';
 
   return (
-    <SwipeableTabScreen currentTab="history">
+    <SwipeableTabScreen
+      currentTab="history"
+      onRefresh={() => loadHistory(true)}
+    >
       <View style={styles.container}>
         {/* Unified Top Bar */}
         <View style={[styles.topBar, { paddingTop: headerTop }]}>
@@ -435,17 +443,10 @@ export default function HistoryScreen() {
           </TouchableOpacity>
         </View>
 
-        <ScrollView
+        <PullScrollView
           contentContainerStyle={styles.content}
           nestedScrollEnabled
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => loadHistory(true)}
-              tintColor={UI.text}
-            />
-          }
         >
           {/* Segmented Filter */}
           <View style={styles.segmentedBar}>
@@ -713,7 +714,7 @@ export default function HistoryScreen() {
               })}
             </View>
           )}
-        </ScrollView>
+        </PullScrollView>
       </View>
     </SwipeableTabScreen>
   );

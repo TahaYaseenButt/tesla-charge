@@ -38,7 +38,7 @@ interface MonthSummary {
 export default function RevenueScreen() {
   const headerTop = useHeaderTopPadding();
   const { chargerId: configuredId, user } = useAuth();
-  const CHARGER_ID = (configuredId || user?.stationId || user?.defaultChargerId || 'charger1')
+  const CHARGER_ID = (configuredId || user?.stationId || user?.defaultChargerId || '')
     .trim()
     .toLowerCase();
   const { connector1, connector2 } = useChargerLive(CHARGER_ID);
@@ -67,6 +67,8 @@ export default function RevenueScreen() {
   );
 
   useEffect(() => {
+    setTransactions([]);
+    if (!CHARGER_ID) return;
     let isMounted = true;
 
     getLocalTransactions(CHARGER_ID, user?.uid).then((cached) => {
