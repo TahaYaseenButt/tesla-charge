@@ -71,7 +71,7 @@ export default function SettingsScreen() {
   const [manualMode, setManualMode] = useState<boolean>(false);
   const [manualId, setManualId] = useState<string>('');
 
-  const appVersion = '1.0.10';
+  const appVersion = '1.0.11';
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [updateReady, setUpdateReady] = useState<boolean>(false);
   const [pushEnabled, setPushEnabled] = useState<boolean>(true);

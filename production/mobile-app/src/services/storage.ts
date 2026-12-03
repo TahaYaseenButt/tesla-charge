@@ -234,21 +234,23 @@ export async function fetchTransactionsWithCacheStrategy(
 
   let fetchedList: any[] = [];
 
-  // 2. Primary Remote Endpoint: /api/chargers/:id/history (remote server)
+  // 2. Primary Remote Endpoint: /api/chargers/:id/history (unified Firestore + local server ledger)
   try {
     const res = await apiRequest<{ success: boolean; transactions: any[] }>(
-      `/api/chargers/${encodeURIComponent(cleanId)}/history`
+      `/api/chargers/${encodeURIComponent(cleanId)}/history`,
+      { timeoutMs: 15000 }
     );
     if (res && Array.isArray(res.transactions) && res.transactions.length > 0) {
       fetchedList = res.transactions;
     }
   } catch (_e) {}
 
-  // 2b. Secondary query: /api/transactions?chargePointId=...
+  // 2b. Fast secondary endpoint: /api/chargers/:id/transactions (local server JSON ledger)
   if (fetchedList.length === 0) {
     try {
       const res = await apiRequest<{ success: boolean; transactions: any[] }>(
-        `/api/transactions?chargePointId=${encodeURIComponent(cleanId)}&limit=${MAX_CACHED_TRANSACTIONS}`
+        `/api/chargers/${encodeURIComponent(cleanId)}/transactions`,
+        { timeoutMs: 10000 }
       );
       if (res && Array.isArray(res.transactions) && res.transactions.length > 0) {
         fetchedList = res.transactions;
@@ -293,14 +295,12 @@ export async function fetchTransactionsWithCacheStrategy(
   const cleanFinalData = Array.from(dedupMap.values());
 
   cleanFinalData.sort((a, b) => {
+    const timeA = new Date(a.createdAt || a.startTime || a.stopTime || a.updatedAt || 0).getTime();
+    const timeB = new Date(b.createdAt || b.startTime || b.stopTime || b.updatedAt || 0).getTime();
+    if (timeA !== timeB) return timeB - timeA;
     const idA = Number(a.transactionId || a.id) || 0;
     const idB = Number(b.transactionId || b.id) || 0;
-    if (idA > 0 && idB > 0 && idA !== idB) {
-      return idB - idA;
-    }
-    const timeA = new Date(a.startTime || a.createdAt || 0).getTime();
-    const timeB = new Date(b.startTime || b.createdAt || 0).getTime();
-    return timeB - timeA;
+    return idB - idA;
   });
 
   await saveLocalTransactions(cleanId, cleanFinalData, userId);

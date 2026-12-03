@@ -29,32 +29,18 @@ function getKarachiDateParts(date: Date = new Date()): {
   day: number;
   dateStr: string;
 } {
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Karachi',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(date);
-    const map: Record<string, string> = {};
-    for (const p of parts) map[p.type] = p.value;
-    return {
-      year: Number(map.year),
-      month: Number(map.month) - 1,
-      day: Number(map.day),
-      dateStr: `${map.year}-${map.month}-${map.day}`,
-    };
-  } catch {
-    const y = date.getFullYear();
-    const m = date.getMonth();
-    const d = date.getDate();
-    return {
-      year: y,
-      month: m,
-      day: d,
-      dateStr: `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
-    };
-  }
+  // Deterministic UTC+5 (Asia/Karachi, no DST) — identical across all iOS & Android devices
+  const karachiMs = date.getTime() + 5 * 60 * 60 * 1000;
+  const k = new Date(karachiMs);
+  const year = k.getUTCFullYear();
+  const month = k.getUTCMonth();
+  const day = k.getUTCDate();
+  return {
+    year,
+    month,
+    day,
+    dateStr: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+  };
 }
 
 function formatDateKey(date: Date): string {
@@ -336,12 +322,12 @@ export default function HistoryScreen() {
       }
     }
     return Array.from(map.values()).sort((a, b) => {
+      const timeA = new Date(a.createdAt || a.startTime || a.stopTime || a.updatedAt || 0).getTime();
+      const timeB = new Date(b.createdAt || b.startTime || b.stopTime || b.updatedAt || 0).getTime();
+      if (timeA !== timeB) return timeB - timeA;
       const idA = Number(a.transactionId || a.id) || 0;
       const idB = Number(b.transactionId || b.id) || 0;
-      if (idA > 0 && idB > 0 && idA !== idB) return idB - idA;
-      const timeA = new Date(a.createdAt || a.updatedAt || a.startTime || a.stopTime || 0).getTime();
-      const timeB = new Date(b.createdAt || b.updatedAt || b.startTime || b.stopTime || 0).getTime();
-      return timeB - timeA;
+      return idB - idA;
     });
   }, [transactions]);
 

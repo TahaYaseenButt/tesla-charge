@@ -612,21 +612,49 @@ apiRouter.get("/chargers/:chargePointId/history", async (req, res) => {
   try {
     const { chargePointId } = req.params;
     const cleanId = chargePointId.trim().toLowerCase();
+    const mergedMap = new Map();
 
-    const q = query(
-      collection(db, "transactions"),
-      orderBy("startTime", "desc"),
-      limit(100)
-    );
-    const snap = await getDocs(q);
+    // 1. Merge persistent local server ledger first (fast, never misses recent sessions)
+    try {
+      const localAll = getLocalServerTransactions() || [];
+      for (const tx of localAll) {
+        const txCharger = String(tx.chargePointId || tx.charge_point_id || "").trim().toLowerCase();
+        if (txCharger && txCharger !== cleanId) continue;
+        const kwh = Number(tx.energyDeliveredKwh) || (Number(tx.energyDeliveredWh) > 0 ? Number(tx.energyDeliveredWh) / 1000 : 0);
+        if (kwh <= 0) continue;
+        const key = String(tx.transactionId || tx.id || "").trim();
+        if (key) mergedMap.set(key, { ...tx, chargePointId: txCharger || cleanId });
+      }
+    } catch (_e) {}
 
-    const history = snap.docs
-      .map((d) => ({ id: d.id, ...d.data() }))
-      .filter((tx) => {
-        if (tx.chargePointId && tx.chargePointId.toLowerCase() !== cleanId) return false;
-        const kwh = Number(tx.energyDeliveredKwh) || 0;
-        return kwh > 0;
+    // 2. Merge Firestore cloud transactions (authoritative cross-restart history)
+    try {
+      const q = query(
+        collection(db, "transactions"),
+        orderBy("startTime", "desc"),
+        limit(250)
+      );
+      const snap = await getDocs(q);
+      snap.docs.forEach((d) => {
+        const tx = { id: d.id, ...d.data() };
+        const txCharger = String(tx.chargePointId || "").trim().toLowerCase();
+        if (txCharger !== cleanId) return;
+        const kwh = Number(tx.energyDeliveredKwh) || (Number(tx.energyDeliveredWh) > 0 ? Number(tx.energyDeliveredWh) / 1000 : 0);
+        if (kwh <= 0) return;
+        const key = String(tx.transactionId || tx.id || "").trim();
+        if (!key) return;
+        const prev = mergedMap.get(key);
+        if (!prev || Number(tx.energyDeliveredKwh || 0) >= Number(prev.energyDeliveredKwh || 0)) {
+          mergedMap.set(key, { ...(prev || {}), ...tx, chargePointId: cleanId });
+        }
       });
+    } catch (_fsErr) {}
+
+    const history = Array.from(mergedMap.values()).sort((a, b) => {
+      const tA = new Date(a.createdAt || a.startTime || a.stopTime || a.updatedAt || 0).getTime();
+      const tB = new Date(b.createdAt || b.startTime || b.stopTime || b.updatedAt || 0).getTime();
+      return tB - tA;
+    });
 
     return res.json({ success: true, count: history.length, transactions: history });
   } catch (err) {
