@@ -45,7 +45,7 @@ export default function ControlScreen() {
   const headerTop = useHeaderTopPadding();
   const { chargerId, chargerModel, tariffRate, user } = useAuth();
   const currency = 'PKR';
-  const CHARGER_ID = chargerId || 'charger1';
+  const CHARGER_ID = (chargerId || '').trim().toLowerCase();
   const is30kW = chargerModel?.toLowerCase().includes('30');
 
   const {

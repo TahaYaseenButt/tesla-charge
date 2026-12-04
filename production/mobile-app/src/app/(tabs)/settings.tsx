@@ -50,7 +50,7 @@ export default function SettingsScreen() {
     logout,
   } = useAuth();
 
-  const CHARGER_ID = chargerId || 'charger1';
+  const CHARGER_ID = (chargerId || '').trim().toLowerCase();
   const [rateInput, setRateInput] = useState<string>(String(currentTariff || 125));
   const [saving, setSaving] = useState<boolean>(false);
   const [saved, setSaved] = useState<boolean>(false);
@@ -71,7 +71,7 @@ export default function SettingsScreen() {
   const [manualMode, setManualMode] = useState<boolean>(false);
   const [manualId, setManualId] = useState<string>('');
 
-  const appVersion = '1.0.12';
+  const appVersion = '1.0.13';
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [updateReady, setUpdateReady] = useState<boolean>(false);
   const [pushEnabled, setPushEnabled] = useState<boolean>(true);

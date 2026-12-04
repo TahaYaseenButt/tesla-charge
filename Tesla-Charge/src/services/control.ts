@@ -84,7 +84,8 @@ export async function startChargingSession(
   tariffRate: number = 125.0,
   user?: ControlUserInfo | null
 ): Promise<{ success: boolean; transactionId?: number; error?: string }> {
-  const cleanId = chargerId?.trim().toLowerCase() || 'charger1';
+  const cleanId = (chargerId || '').trim().toLowerCase();
+  if (!cleanId) return { success: false, error: 'No station configured' };
   const txId = Date.now();
 
   let computedTargetKwh: number | null = null;
@@ -161,7 +162,8 @@ export async function stopChargingSession(
   activeTx?: any,
   user?: ControlUserInfo | null
 ): Promise<{ success: boolean; error?: string }> {
-  const cleanId = chargerId?.trim().toLowerCase() || 'charger1';
+  const cleanId = (chargerId || '').trim().toLowerCase();
+  if (!cleanId) return { success: false, error: 'No station configured' };
   const isRealOcppTx = activeTx?.transactionId && Number(activeTx.transactionId) < 1000000000000;
   const targetTxId = isRealOcppTx ? Number(activeTx.transactionId) : null;
 
@@ -199,7 +201,8 @@ export async function unlockConnector(
   connectorId: 1 | 2 = 1,
   user?: ControlUserInfo | null
 ): Promise<{ success: boolean; error?: string }> {
-  const cleanId = chargerId?.trim().toLowerCase() || 'charger1';
+  const cleanId = (chargerId || '').trim().toLowerCase();
+  if (!cleanId) return { success: false, error: 'No station configured' };
 
   const confirmation = await dispatchCommandWithConfirmation(
     {
