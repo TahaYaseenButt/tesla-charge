@@ -722,25 +722,62 @@
         </div>
 
         <!-- Station History Tab -->
-        <div id="tab-history" class="hidden">
-          <div class="border border-[#EBEBEB] rounded-xl overflow-hidden">
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="bg-[#F5F5F5] border-b border-[#EBEBEB] text-[#737373] font-semibold">
-                    <th class="p-3">ID</th>
-                    <th class="p-3">Gun</th>
-                    <th class="p-3">Time</th>
-                    <th class="p-3">kWh</th>
-                    <th class="p-3">PKR</th>
-                    <th class="p-3">Reason</th>
-                  </tr>
-                </thead>
-                <tbody id="modal-history-tbody" class="divide-y divide-[#EBEBEB]">
-                </tbody>
-              </table>
+        <div id="tab-history" class="hidden space-y-3.5">
+          <!-- Mobile-Style Summary KPIs -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="bg-[#F5F5F5] rounded-xl p-3">
+              <div class="text-[11px] font-medium text-[#737373]">Sessions</div>
+              <div class="text-lg font-bold tabular mt-0.5" id="mh-kpi-count">0</div>
+            </div>
+            <div class="bg-[#F5F5F5] rounded-xl p-3">
+              <div class="text-[11px] font-medium text-[#737373]">Energy</div>
+              <div class="text-lg font-bold tabular mt-0.5" id="mh-kpi-kwh">0.0 kWh</div>
+            </div>
+            <div class="bg-[#F5F5F5] rounded-xl p-3">
+              <div class="text-[11px] font-medium text-[#737373]">Revenue</div>
+              <div class="text-lg font-bold tabular mt-0.5 text-[#059669]" id="mh-kpi-pkr">0 PKR</div>
             </div>
           </div>
+
+          <!-- Filter Pills + Calendar & Export -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1 bg-[#F5F5F5] p-1 rounded-full">
+              <button onclick="setModalHistoryFilter('today')" id="mh-filter-today" class="mh-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-[#111111] text-white transition">Today</button>
+              <button onclick="setModalHistoryFilter('month')" id="mh-filter-month" class="mh-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold text-[#737373] transition">Month</button>
+              <button onclick="setModalHistoryFilter('range')" id="mh-filter-range" class="mh-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold text-[#737373] transition">Range</button>
+              <button onclick="setModalHistoryFilter('all')" id="mh-filter-all" class="mh-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold text-[#737373] transition">All</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="toggleModalCalendar()" id="mh-cal-toggle" class="px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[11px] font-semibold transition">
+                Calendar
+              </button>
+              <button onclick="exportModalHistoryCsv()" class="px-3 py-1.5 rounded-full bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[11px] font-semibold transition">
+                CSV
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Date/Range Pill -->
+          <div id="mh-active-filter-bar" class="hidden flex items-center justify-between bg-[#F5F5F5] rounded-xl px-3 py-2 text-[11px] font-semibold text-[#525252]">
+            <span id="mh-active-filter-label">--</span>
+            <button onclick="setModalHistoryFilter('all')" class="text-[#0095F6] font-bold">Clear</button>
+          </div>
+
+          <!-- Interactive Monthly Calendar (Mobile Style) -->
+          <div id="mh-calendar-wrap" class="hidden bg-[#FAFAFA] border border-[#EBEBEB] rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <button onclick="shiftModalCalMonth(-1)" class="w-7 h-7 rounded-lg bg-white border border-[#EBEBEB] hover:border-[#111111] text-xs font-bold">‹</button>
+              <span id="mh-cal-month-label" class="text-xs font-bold">--</span>
+              <button onclick="shiftModalCalMonth(1)" class="w-7 h-7 rounded-lg bg-white border border-[#EBEBEB] hover:border-[#111111] text-xs font-bold">›</button>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#737373]">
+              <div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div>
+            </div>
+            <div id="mh-cal-grid" class="grid grid-cols-7 gap-1"></div>
+          </div>
+
+          <!-- Expandable Mobile-Style Session Cards -->
+          <div id="modal-history-list" class="space-y-2"></div>
         </div>
       </div>
     </div>
@@ -1695,40 +1732,341 @@
       }
     }
 
+    let modalHistoryItems = [];
+    let modalHistoryFilter = 'today';
+    let modalHistorySelectedDay = '';
+    let modalHistoryRangeStart = null;
+    let modalHistoryRangeEnd = null;
+    let modalHistoryExpandedId = null;
+    let modalCalYear = new Date().getFullYear();
+    let modalCalMonth = new Date().getMonth();
+
+    function getKarachiDateKey(dateInput) {
+      const d = dateInput ? new Date(dateInput) : new Date();
+      if (isNaN(d.getTime())) return '';
+      const k = new Date(d.getTime() + 5 * 60 * 60 * 1000);
+      return `${k.getUTCFullYear()}-${String(k.getUTCMonth() + 1).padStart(2, '0')}-${String(k.getUTCDate()).padStart(2, '0')}`;
+    }
+
+    function getTxKarachiKey(tx) {
+      return getKarachiDateKey(tx.createdAt || tx.startTime || tx.stopTime || tx.updatedAt);
+    }
+
+    function formatKarachiTime(ts) {
+      if (!ts) return '--';
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return '--';
+      return d.toLocaleString('en-US', {
+        timeZone: 'Asia/Karachi',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+    }
+
+    function setModalHistoryFilter(mode) {
+      modalHistoryFilter = mode;
+      if (mode === 'today') {
+        modalHistorySelectedDay = getKarachiDateKey(new Date());
+      } else if (mode === 'range') {
+        document.getElementById('mh-calendar-wrap')?.classList.remove('hidden');
+      }
+      document.querySelectorAll('.mh-filter-btn').forEach(btn => {
+        const active = btn.id === `mh-filter-${mode}`;
+        btn.className = `mh-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold transition ${
+          active ? 'bg-[#111111] text-white' : 'text-[#737373]'
+        }`;
+      });
+      renderModalHistoryView();
+    }
+
+    function toggleModalCalendar() {
+      const wrap = document.getElementById('mh-calendar-wrap');
+      if (!wrap) return;
+      wrap.classList.toggle('hidden');
+      if (!wrap.classList.contains('hidden')) renderModalCalendar();
+    }
+
+    function shiftModalCalMonth(delta) {
+      modalCalMonth += delta;
+      if (modalCalMonth < 0) { modalCalMonth = 11; modalCalYear -= 1; }
+      if (modalCalMonth > 11) { modalCalMonth = 0; modalCalYear += 1; }
+      renderModalCalendar();
+      if (modalHistoryFilter === 'month') renderModalHistoryView();
+    }
+
+    function selectModalCalDay(dateStr) {
+      if (modalHistoryFilter === 'range') {
+        if (!modalHistoryRangeStart || (modalHistoryRangeStart && modalHistoryRangeEnd)) {
+          modalHistoryRangeStart = dateStr;
+          modalHistoryRangeEnd = null;
+        } else if (dateStr < modalHistoryRangeStart) {
+          modalHistoryRangeEnd = modalHistoryRangeStart;
+          modalHistoryRangeStart = dateStr;
+        } else {
+          modalHistoryRangeEnd = dateStr;
+        }
+      } else {
+        modalHistorySelectedDay = dateStr;
+        const todayKey = getKarachiDateKey(new Date());
+        modalHistoryFilter = dateStr === todayKey ? 'today' : 'day';
+        document.querySelectorAll('.mh-filter-btn').forEach(btn => {
+          const active = btn.id === `mh-filter-${modalHistoryFilter}`;
+          btn.className = `mh-filter-btn px-3 py-1 rounded-full text-[11px] font-semibold transition ${
+            active ? 'bg-[#111111] text-white' : 'text-[#737373]'
+          }`;
+        });
+      }
+      renderModalHistoryView();
+    }
+
+    function toggleModalHistoryCard(txKey) {
+      modalHistoryExpandedId = modalHistoryExpandedId === txKey ? null : txKey;
+      renderModalHistoryView();
+    }
+
+    function getFilteredModalHistory() {
+      const todayKey = getKarachiDateKey(new Date());
+      if (modalHistoryFilter === 'all') return modalHistoryItems;
+      return modalHistoryItems.filter(tx => {
+        const key = getTxKarachiKey(tx);
+        if (!key) return false;
+        if (modalHistoryFilter === 'today') return key === todayKey;
+        if (modalHistoryFilter === 'day') return key === modalHistorySelectedDay;
+        if (modalHistoryFilter === 'month') {
+          const prefix = `${modalCalYear}-${String(modalCalMonth + 1).padStart(2, '0')}`;
+          return key.startsWith(prefix);
+        }
+        if (modalHistoryFilter === 'range') {
+          if (!modalHistoryRangeStart) return true;
+          if (!modalHistoryRangeEnd) return key === modalHistoryRangeStart;
+          return key >= modalHistoryRangeStart && key <= modalHistoryRangeEnd;
+        }
+        return true;
+      });
+    }
+
+    function renderModalCalendar() {
+      const grid = document.getElementById('mh-cal-grid');
+      const label = document.getElementById('mh-cal-month-label');
+      if (!grid || !label) return;
+
+      const monthTitle = new Date(modalCalYear, modalCalMonth, 1).toLocaleString('en-US', { month: 'short', year: 'numeric' });
+      label.textContent = monthTitle;
+
+      const dayCounts = {};
+      modalHistoryItems.forEach(tx => {
+        const k = getTxKarachiKey(tx);
+        if (k) dayCounts[k] = (dayCounts[k] || 0) + 1;
+      });
+
+      const firstDow = new Date(modalCalYear, modalCalMonth, 1).getDay();
+      const daysInMonth = new Date(modalCalYear, modalCalMonth + 1, 0).getDate();
+      const todayKey = getKarachiDateKey(new Date());
+
+      let html = '';
+      for (let i = 0; i < firstDow; i++) html += '<div></div>';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${modalCalYear}-${String(modalCalMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const count = dayCounts[dateStr] || 0;
+        const isSelected =
+          (modalHistoryFilter === 'day' && dateStr === modalHistorySelectedDay) ||
+          (modalHistoryFilter === 'today' && dateStr === todayKey) ||
+          (modalHistoryFilter === 'range' && (dateStr === modalHistoryRangeStart || dateStr === modalHistoryRangeEnd));
+        const inRange =
+          modalHistoryFilter === 'range' && modalHistoryRangeStart && modalHistoryRangeEnd &&
+          dateStr > modalHistoryRangeStart && dateStr < modalHistoryRangeEnd;
+
+        let cls = 'h-9 rounded-lg flex flex-col items-center justify-center text-[11px] font-semibold transition cursor-pointer ';
+        if (isSelected) cls += 'bg-[#111111] text-white';
+        else if (inRange) cls += 'bg-[#EFF6FF] text-[#0095F6]';
+        else if (dateStr === todayKey) cls += 'bg-white border border-[#111111] text-[#111111]';
+        else cls += 'bg-white hover:bg-[#F5F5F5] text-[#111111]';
+
+        html += `
+          <button type="button" onclick="selectModalCalDay('${dateStr}')" class="${cls}">
+            <span>${d}</span>
+            ${count > 0 ? `<span class="w-1.5 h-1.5 rounded-full mt-0.5 ${isSelected ? 'bg-[#10B981]' : 'bg-[#0095F6]'}"></span>` : '<span class="h-1.5 mt-0.5"></span>'}
+          </button>
+        `;
+      }
+      grid.innerHTML = html;
+    }
+
+    function renderModalHistoryView() {
+      const listEl = document.getElementById('modal-history-list');
+      if (!listEl) return;
+
+      const filtered = getFilteredModalHistory();
+      let totalKwh = 0;
+      let totalPkr = 0;
+      filtered.forEach(tx => {
+        const kwh = Number(tx.energyDeliveredKwh || (tx.energyDeliveredWh ? tx.energyDeliveredWh / 1000 : 0));
+        const cost = Number(tx.cost || kwh * (tx.tariffRate || 125));
+        totalKwh += kwh;
+        totalPkr += cost;
+      });
+
+      document.getElementById('mh-kpi-count').textContent = filtered.length;
+      document.getElementById('mh-kpi-kwh').textContent = `${totalKwh.toFixed(1)} kWh`;
+      document.getElementById('mh-kpi-pkr').textContent = `${Math.round(totalPkr).toLocaleString()} PKR`;
+
+      const bar = document.getElementById('mh-active-filter-bar');
+      const lbl = document.getElementById('mh-active-filter-label');
+      if (modalHistoryFilter === 'day' && modalHistorySelectedDay) {
+        lbl.textContent = `Day: ${modalHistorySelectedDay}`;
+        bar.classList.remove('hidden');
+      } else if (modalHistoryFilter === 'range' && modalHistoryRangeStart) {
+        lbl.textContent = modalHistoryRangeEnd ? `Range: ${modalHistoryRangeStart} → ${modalHistoryRangeEnd}` : `From: ${modalHistoryRangeStart} (pick end date)`;
+        bar.classList.remove('hidden');
+      } else if (modalHistoryFilter === 'month') {
+        lbl.textContent = `Month: ${new Date(modalCalYear, modalCalMonth, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' })}`;
+        bar.classList.remove('hidden');
+      } else {
+        bar.classList.add('hidden');
+      }
+
+      if (!document.getElementById('mh-calendar-wrap')?.classList.contains('hidden')) {
+        renderModalCalendar();
+      }
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="bg-[#F5F5F5] rounded-2xl p-6 text-center text-xs font-medium text-[#737373]">No charging sessions for this period</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((tx, idx) => {
+        const txId = String(tx.transactionId || tx.id || idx);
+        const gunLabel = Number(tx.connectorId || 1) === 2 ? 'Gun B' : 'Gun A';
+        const kwh = Number(tx.energyDeliveredKwh || (tx.energyDeliveredWh ? tx.energyDeliveredWh / 1000 : 0));
+        const rate = Number(tx.tariffRate || selectedCharger?.tariffRate || 125);
+        const cost = Math.round(Number(tx.cost || kwh * rate));
+        const isCharging = String(tx.status || '').toLowerCase() === 'charging';
+        const timeStr = formatKarachiTime(tx.createdAt || tx.startTime);
+        const diffMs = tx.startTime && tx.stopTime ? new Date(tx.stopTime).getTime() - new Date(tx.startTime).getTime() : 0;
+        const durMin = diffMs > 0 ? Math.max(1, Math.round(diffMs / 60000)) : null;
+        const hasSoc = typeof tx.socStart === 'number' && typeof tx.socStop === 'number' && tx.socStop > 0;
+        const socBadge = hasSoc ? `${tx.socStart}% → ${tx.socStop}%` : null;
+        const socGain = hasSoc ? Math.max(0, tx.socStop - tx.socStart) : null;
+        const expanded = modalHistoryExpandedId === txId;
+
+        return `
+          <div class="bg-[#F5F5F5] rounded-2xl overflow-hidden transition">
+            <button type="button" onclick="toggleModalHistoryCard('${escapeHtml(txId)}')" class="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#EFEFEF] transition">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isCharging ? 'bg-[#0095F6]' : 'bg-[#10B981]'}"></span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-bold text-[#111111]">${gunLabel}</span>
+                    <span class="text-[11px] text-[#737373]">· ${escapeHtml(timeStr)}</span>
+                    ${socBadge ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#ECFDF5] text-[#059669]">${socBadge}</span>` : ''}
+                  </div>
+                  <div class="text-[11px] text-[#737373] mt-0.5 tabular">
+                    #${escapeHtml(txId)}${durMin ? ` · ${durMin} min` : ''} · ${escapeHtml(tx.stopReason || tx.reason || 'Completed')}
+                  </div>
+                </div>
+              </div>
+              <div class="text-right shrink-0 flex items-center gap-2.5">
+                <div>
+                  <div class="text-sm font-bold tabular text-[#111111]">${cost.toLocaleString()} <span class="text-[10px] font-semibold text-[#737373]">PKR</span></div>
+                  <div class="text-[11px] font-semibold tabular text-[#059669]">${kwh.toFixed(2)} kWh</div>
+                </div>
+                <span class="text-[#A3A3A3] text-sm font-bold">${expanded ? '▾' : '›'}</span>
+              </div>
+            </button>
+            ${expanded ? `
+              <div class="px-4 pb-3.5 pt-2 border-t border-[#E5E5E5] grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[11px]">
+                <div class="bg-white rounded-xl p-2.5">
+                  <div class="text-[#737373]">Session ID</div>
+                  <div class="font-bold mono mt-0.5">#${escapeHtml(txId)}</div>
+                </div>
+                <div class="bg-white rounded-xl p-2.5">
+                  <div class="text-[#737373]">Duration</div>
+                  <div class="font-bold mt-0.5">${durMin ? `${durMin} min` : '--'}</div>
+                </div>
+                <div class="bg-white rounded-xl p-2.5">
+                  <div class="text-[#737373]">Battery SoC</div>
+                  <div class="font-bold mt-0.5">${socBadge ? `${socBadge} (+${socGain}%)` : '--'}</div>
+                </div>
+                <div class="bg-white rounded-xl p-2.5">
+                  <div class="text-[#737373]">Tariff Rate</div>
+                  <div class="font-bold mt-0.5">${rate} PKR/kWh</div>
+                </div>
+                <div class="bg-white rounded-xl p-2.5">
+                  <div class="text-[#737373]">RFID / Tag</div>
+                  <div class="font-bold mono mt-0.5">${escapeHtml(tx.idTag || '--')}</div>
+                </div>
+                <div class="bg-white rounded-xl p-2.5">
+                  <div class="text-[#737373]">Stop Reason</div>
+                  <div class="font-bold mt-0.5">${escapeHtml(tx.stopReason || tx.reason || 'Local')}</div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function exportModalHistoryCsv() {
+      const rows = getFilteredModalHistory();
+      if (!rows.length) return;
+      const header = ['TransactionID', 'Charger', 'Gun', 'Time', 'Energy_kWh', 'Cost_PKR', 'SoC_Start', 'SoC_Stop', 'RFID', 'Reason'];
+      const lines = [header.join(',')];
+      rows.forEach(tx => {
+        const kwh = Number(tx.energyDeliveredKwh || (tx.energyDeliveredWh ? tx.energyDeliveredWh / 1000 : 0)).toFixed(2);
+        const cost = Math.round(Number(tx.cost || Number(kwh) * (tx.tariffRate || 125)));
+        lines.push([
+          tx.transactionId || tx.id || '',
+          selectedCharger?.id || '',
+          `Gun ${tx.connectorId || 1}`,
+          `"${formatKarachiTime(tx.createdAt || tx.startTime)}"`,
+          kwh,
+          cost,
+          tx.socStart ?? '',
+          tx.socStop ?? '',
+          tx.idTag || '',
+          tx.stopReason || tx.reason || 'Local',
+        ].join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${selectedCharger?.id || 'charger'}_history.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
     async function loadChargerHistory(chargerId) {
-      const tbody = document.getElementById('modal-history-tbody');
-      tbody.innerHTML = renderSkeletonRows(6, 4);
+      const listEl = document.getElementById('modal-history-list');
+      modalHistoryExpandedId = null;
+      const nowK = getKarachiDateKey(new Date()).split('-');
+      modalCalYear = Number(nowK[0]);
+      modalCalMonth = Number(nowK[1]) - 1;
+      modalHistorySelectedDay = getKarachiDateKey(new Date());
+      if (listEl) {
+        listEl.innerHTML = `<div class="skel h-16 rounded-2xl"></div><div class="skel h-16 rounded-2xl"></div><div class="skel h-16 rounded-2xl"></div>`;
+      }
 
       try {
-        const res = await fetch(`/api/chargers/${chargerId}/history`);
+        const res = await fetch(`/api/chargers/${encodeURIComponent(chargerId)}/history`);
         if (res.ok) {
           const data = await res.json();
           if (data.success && Array.isArray(data.transactions)) {
-            document.getElementById('modal-history-count').textContent = data.transactions.length;
-            if (data.transactions.length === 0) {
-              tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-[#A3A3A3]">None</td></tr>';
-              return;
-            }
-            tbody.innerHTML = data.transactions.map(tx => {
-              const kwh = Number(tx.energyDeliveredKwh || (tx.energyDeliveredWh ? tx.energyDeliveredWh / 1000 : 0)).toFixed(2);
-              const cost = Math.round(Number(tx.cost || (Number(kwh) * (tx.tariffRate || 125))));
-              const time = tx.startTime ? new Date(tx.startTime).toLocaleString() : '--';
-              const reason = tx.stopReason || tx.reason || 'Local';
-              return `
-                <tr class="hover:bg-[#F5F5F5]">
-                  <td class="p-3 font-semibold tabular">#${escapeHtml(tx.transactionId || tx.id)}</td>
-                  <td class="p-3">Gun ${escapeHtml(tx.connectorId || 1)}</td>
-                  <td class="p-3 text-[#737373]">${escapeHtml(time)}</td>
-                  <td class="p-3 font-semibold tabular">${kwh}</td>
-                  <td class="p-3 font-bold tabular">${cost.toLocaleString()}</td>
-                  <td class="p-3 text-[#737373]">${escapeHtml(reason)}</td>
-                </tr>
-              `;
-            }).join('');
+            modalHistoryItems = data.transactions;
+            document.getElementById('modal-history-count').textContent = modalHistoryItems.length;
+            // Default to Today if there are sessions today, otherwise All so user immediately sees history
+            const todayKey = getKarachiDateKey(new Date());
+            const hasToday = modalHistoryItems.some(tx => getTxKarachiKey(tx) === todayKey);
+            setModalHistoryFilter(hasToday ? 'today' : 'all');
+            return;
           }
         }
-      } catch {
-        tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-[#EF4444]">Error</td></tr>';
+      } catch (_e) {}
+      if (listEl) {
+        listEl.innerHTML = '<div class="bg-[#FEF2F2] text-[#EF4444] rounded-2xl p-4 text-center text-xs font-semibold">Failed to load history</div>';
       }
     }
 
