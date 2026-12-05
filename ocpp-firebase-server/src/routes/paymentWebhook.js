@@ -376,6 +376,28 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
       if (!Number.isFinite(limitAmps) || limitAmps < 6 || limitAmps > 80) {
         return res.status(400).json({ success: false, error: "limitAmps must be between 6 and 80 A." });
       }
+      const roundedAmps = Math.round(limitAmps);
+
+      // 1. Always set persistent TxDefaultProfile so EVERY future session (online & offline) stays capped
+      const defaultProfilePayload = {
+        connectorId: connId,
+        csChargingProfiles: {
+          chargingProfileId: 1,
+          stackLevel: 1,
+          chargingProfilePurpose: "TxDefaultProfile",
+          chargingProfileKind: "Relative",
+          chargingSchedule: {
+            chargingRateUnit: "A",
+            chargingSchedulePeriod: [{ startPeriod: 0, limit: roundedAmps }],
+          },
+        },
+      };
+      const result = await ocppServer.sendCall(exactId, "SetChargingProfile", defaultProfilePayload);
+      if (result?.status === "Rejected") {
+        return res.status(400).json({ success: false, error: `Charger rejected ${roundedAmps} A limit.`, result });
+      }
+
+      // 2. If a session is currently active, also apply TxProfile immediately to the running transaction
       let activeTxId = null;
       const isRealOcppId = (v) => {
         const n = Number(v);
@@ -393,29 +415,34 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
         const found = candidates.find(isRealOcppId);
         if (found) activeTxId = Number(found);
       }
-      if (!activeTxId) {
-        return res.status(400).json({ success: false, error: "Start charging first to apply a live AC power limit." });
+      if (activeTxId) {
+        await ocppServer
+          .sendCall(exactId, "SetChargingProfile", {
+            connectorId: connId,
+            csChargingProfiles: {
+              chargingProfileId: 2,
+              transactionId: activeTxId,
+              stackLevel: 2,
+              chargingProfilePurpose: "TxProfile",
+              chargingProfileKind: "Relative",
+              chargingSchedule: {
+                chargingRateUnit: "A",
+                chargingSchedulePeriod: [{ startPeriod: 0, limit: roundedAmps }],
+              },
+            },
+          })
+          .catch(() => {});
       }
-      const roundedAmps = Math.round(limitAmps);
-      const profilePayload = {
-        connectorId: connId,
-        csChargingProfiles: {
-          chargingProfileId: 1,
-          transactionId: activeTxId,
-          stackLevel: 1,
-          chargingProfilePurpose: "TxProfile",
-          chargingProfileKind: "Relative",
-          chargingSchedule: {
-            chargingRateUnit: "A",
-            chargingSchedulePeriod: [{ startPeriod: 0, limit: roundedAmps }],
-          },
-        },
-      };
-      const result = await ocppServer.sendCall(exactId, "SetChargingProfile", profilePayload);
-      if (result?.status === "Rejected") {
-        return res.status(400).json({ success: false, error: `Charger rejected ${roundedAmps} A limit.`, result });
-      }
-      return res.json({ success: true, result, response: result, limitAmps: roundedAmps });
+
+      // Persist selected AC amp limit in RTDB so mobile app reflects it across reloads
+      try {
+        await update(ref(rtdb, `live/${safeKey(safeId)}`), {
+          acPowerLimitAmps: roundedAmps,
+          acPowerLimitUpdatedAt: getKarachiIso(),
+        });
+      } catch (_e) {}
+
+      return res.json({ success: true, result, response: result, limitAmps: roundedAmps, persistent: true });
     }
 
     return res.status(400).json({ success: false, error: `Unsupported command action: ${action}` });
