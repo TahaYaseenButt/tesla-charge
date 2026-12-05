@@ -3,7 +3,7 @@ import os from "os";
 import { ocppServer } from "../ocpp/OCPPServer.js";
 import { updateTransactionPayment, getChargerLiveState, getLocalServerTransactions } from "../services/firebaseSync.js";
 import { db, rtdb } from "../config/firebase.js";
-import { collection, getDocs, doc, getDoc, setDoc, query, orderBy, limit } from "firebase/firestore";
+import { collection, getDocs, doc, getDoc, setDoc, query, where, orderBy, limit } from "firebase/firestore";
 import { ref, get, set, update } from "firebase/database";
 import { getKarachiIso, getKarachiDateString, getClockStatus, syncTrueInternetTime } from "../utils/time.js";
 
@@ -119,6 +119,230 @@ apiRouter.post("/chargers/:chargePointId/stop", async (req, res) => {
     }, 1000);
     return res.json({ success: true, result, stoppedTransactionId: numericTxId });
   } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * Direct API for Mobile App Remote Commands (/api/commands/dispatch)
+ * Supports RemoteStartTransaction, RemoteStopTransaction, UnlockConnector, Reset, TriggerMessage
+ */
+apiRouter.post("/commands/dispatch", async (req, res) => {
+  const body = req.body || {};
+  const params = body.parameters || {};
+  const action = body.action || body.command;
+  const rawId = body.chargePointId || params.chargePointId || "";
+  const safeId = String(rawId).trim().toLowerCase();
+  const connId = Number(body.connectorId ?? params.connectorId ?? 1) || 1;
+  const passedTxId = body.transactionId ?? params.transactionId;
+  const idTag = body.idTag || params.idTag;
+  const userId = body.userId || params.userId || null;
+  const userEmail = body.userEmail || params.userEmail || null;
+  const targetKwh = body.targetKwh ?? params.targetKwh ?? null;
+  const targetPrice = body.targetPrice ?? params.targetPrice ?? null;
+  const targetMinutes = body.targetMinutes ?? params.targetMinutes ?? null;
+  const limitMode = body.limitMode || params.limitMode || "full";
+  const limitValue = body.limitValue ?? params.limitValue ?? null;
+
+  if (!safeId || !action) {
+    return res.status(400).json({ success: false, error: "chargePointId and action are required." });
+  }
+
+  const safeKey = (id) => String(id).replace(/[.#$[\]/]/g, "_");
+  console.log(`[Command Dispatch] Action: ${action} on [${safeId}] Gun ${connId} by ${userEmail || userId || "App"}`);
+
+  try {
+    // Check charger WebSocket connection
+    const connectedList = ocppServer.getConnectedChargers();
+    const matchedConn = connectedList.find((c) => c.chargePointId.toLowerCase() === safeId);
+    if (!matchedConn) {
+      return res.status(400).json({ success: false, error: `Charger [${safeId}] is currently offline.` });
+    }
+    const exactId = matchedConn.chargePointId;
+
+    if (action === "UnlockConnector") {
+      const connSnap = await get(ref(rtdb, `live/${safeKey(safeId)}/connectors/${connId}`)).catch(() => null);
+      const connData = connSnap?.exists() ? connSnap.val() : {};
+      const powerKw = Number(connData?.telemetry?.powerKw || 0);
+      const currentA = Number(connData?.telemetry?.currentL1 || connData?.telemetry?.current || 0);
+      if (connData?.status === "Charging" && (powerKw > 1.0 || currentA > 2.0)) {
+        return res.status(400).json({
+          success: false,
+          error: "Safety Interlock: Cannot unlock cable while electricity is actively flowing. Stop charging first.",
+        });
+      }
+      const result = await ocppServer.unlockConnector(exactId, connId);
+      if (result?.status === "UnlockFailed") {
+        return res.status(400).json({ success: false, error: "Cable latch could not be released. Relieve tension on cable and retry." });
+      }
+      if (result?.status === "NotSupported") {
+        return res.status(400).json({ success: false, error: "UnlockConnector is not supported on this charger." });
+      }
+      return res.json({ success: true, result, response: result });
+    }
+
+    if (action === "RemoteStartTransaction") {
+      const live = await getChargerLiveState(safeId).catch(() => null);
+      const connectorsArr = Array.isArray(live?.connectors) ? live.connectors : Object.values(live?.connectors || {});
+      const targetConn = connectorsArr.find((c) => Number(c?.connectorId) === connId) || live?.connectors?.[String(connId)];
+      const currentStatus = targetConn?.status || "Available";
+
+      if (currentStatus === "Charging") {
+        return res.status(400).json({ success: false, error: `Gun ${connId} is already charging another vehicle.` });
+      }
+      if (currentStatus === "Faulted") {
+        return res.status(400).json({ success: false, error: `Gun ${connId} is Faulted. Unplug and inspect equipment.` });
+      }
+      if (currentStatus === "Unavailable") {
+        return res.status(400).json({ success: false, error: `Gun ${connId} is currently unavailable.` });
+      }
+
+      // Prefer registered physical RFID tag if present on this charger
+      let effectiveIdTag = idTag || "AppUser";
+      try {
+        const rfidTagsSnap = await getDocs(collection(db, "chargers", safeId, "rfidTags"));
+        if (!rfidTagsSnap.empty) {
+          const cardDoc =
+            rfidTagsSnap.docs.find((d) => {
+              const td = d.data();
+              return td.status === "Accepted" && ((userEmail && td.createdBy === userEmail) || (userId && td.userId === userId));
+            }) || rfidTagsSnap.docs[0];
+          if (cardDoc && cardDoc.id) {
+            effectiveIdTag = cardDoc.id;
+          }
+        }
+      } catch (_e) {}
+
+      // Pre-seed session limits & user metadata in RTDB
+      try {
+        const effectivePrice = targetPrice || (limitMode === "price" ? limitValue : null);
+        const effectiveMinutes = targetMinutes || (limitMode === "time" ? limitValue : null);
+        await update(ref(rtdb), {
+          [`live/${safeKey(safeId)}/activeTx/${connId}/targetKwh`]: targetKwh,
+          [`live/${safeKey(safeId)}/activeTx/${connId}/targetPrice`]: effectivePrice || null,
+          [`live/${safeKey(safeId)}/activeTx/${connId}/targetMinutes`]: effectiveMinutes || null,
+          [`live/${safeKey(safeId)}/activeTx/${connId}/limitMode`]: limitMode,
+          [`live/${safeKey(safeId)}/activeTx/${connId}/limitValue`]: limitValue,
+          [`live/${safeKey(safeId)}/activeTx/${connId}/userId`]: userId,
+          [`live/${safeKey(safeId)}/activeTx/${connId}/userEmail`]: userEmail,
+          [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/targetKwh`]: targetKwh,
+          [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/targetPrice`]: effectivePrice || null,
+          [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/targetMinutes`]: effectiveMinutes || null,
+          [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/limitMode`]: limitMode,
+          [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/limitValue`]: limitValue,
+        });
+      } catch (_preSeedErr) {}
+
+      const result = await ocppServer.remoteStartTransaction(exactId, connId, effectiveIdTag);
+      if (result?.status === "Rejected") {
+        return res.status(400).json({
+          success: false,
+          error: "Station rejected remote start. Check that the connector is securely plugged into the vehicle.",
+          result,
+        });
+      }
+      return res.json({ success: true, result, response: result });
+    }
+
+    if (action === "RemoteStopTransaction") {
+      let targetTxId = null;
+      const isRealOcppId = (v) => {
+        const n = Number(v);
+        return Number.isFinite(n) && n > 0 && n < 1000000000000;
+      };
+
+      // 1. Resolve from live state (supports all RTDB/memory shapes)
+      const live = await getChargerLiveState(safeId).catch(() => null);
+      if (live) {
+        const connectorsArr = Array.isArray(live.connectors) ? live.connectors : Object.values(live.connectors || {});
+        const targetConn = connectorsArr.find((c) => Number(c?.connectorId) === connId) || live.connectors?.[String(connId)];
+        const anyActiveConn = connectorsArr.find((c) => isRealOcppId(c?.activeTx?.transactionId));
+        const candidates = [
+          targetConn?.activeTx?.transactionId,
+          live?.activeTransactions?.[String(connId)]?.transactionId,
+          live?.activeTx?.[String(connId)]?.transactionId,
+          live?.activeTransaction?.transactionId,
+          anyActiveConn?.activeTx?.transactionId,
+          live?.activeTx?.["1"]?.transactionId,
+          live?.activeTx?.["2"]?.transactionId,
+          live?.activeTx?.transactionId,
+        ];
+        const found = candidates.find(isRealOcppId);
+        if (found) targetTxId = Number(found);
+      }
+
+      // 2. Fallback: Firestore connector activeTx
+      if (!targetTxId) {
+        try {
+          const fsConn = await getDoc(doc(db, "chargers", safeId, "connectors", String(connId)));
+          if (fsConn.exists() && isRealOcppId(fsConn.data()?.activeTx?.transactionId)) {
+            targetTxId = Number(fsConn.data().activeTx.transactionId);
+          }
+        } catch (_e) {}
+      }
+
+      // 3. Fallback: Active Charging transaction in Firestore
+      if (!targetTxId) {
+        try {
+          const qActive = query(
+            collection(db, "transactions"),
+            where("chargePointId", "==", safeId),
+            where("status", "==", "Charging"),
+            limit(5)
+          );
+          const qSnap = await getDocs(qActive);
+          const matchDoc =
+            qSnap.docs.find((d) => Number(d.data().connectorId) === connId && isRealOcppId(d.data().transactionId)) ||
+            qSnap.docs.find((d) => isRealOcppId(d.data().transactionId));
+          if (matchDoc) {
+            targetTxId = Number(matchDoc.data().transactionId);
+          }
+        } catch (_e) {}
+      }
+
+      // 4. Fallback: Passed transactionId if valid real OCPP ID
+      if (!targetTxId && isRealOcppId(passedTxId)) {
+        targetTxId = Number(passedTxId);
+      }
+
+      if (!targetTxId) {
+        return res.status(400).json({ success: false, error: `No active charging session found on Gun ${connId} to stop.` });
+      }
+
+      let result = await ocppServer.remoteStopTransaction(exactId, targetTxId);
+      if (result?.status === "Rejected") {
+        const telSnap = await get(ref(rtdb, `live/${safeKey(safeId)}/connectors/${connId}/telemetry`)).catch(() => null);
+        const tel = telSnap?.exists() ? telSnap.val() : {};
+        const isStillPowering = (tel.powerKw || 0) > 0.5 || (tel.current || 0) > 1.0;
+        if (!isStillPowering) {
+          result = { status: "Accepted", note: "Session already ended locally" };
+        } else {
+          return res.status(400).json({ success: false, error: "Station rejected remote stop.", result });
+        }
+      }
+
+      setTimeout(async () => {
+        try {
+          await ocppServer.unlockConnector(exactId, connId);
+        } catch (_e) {}
+      }, 1000);
+
+      return res.json({ success: true, result, response: result, stoppedTransactionId: targetTxId });
+    }
+
+    if (action === "Reset") {
+      const result = await ocppServer.reset(exactId, body.type || params.type || "Soft");
+      return res.json({ success: true, result, response: result });
+    }
+
+    if (action === "TriggerMessage") {
+      const result = await ocppServer.triggerMessage(exactId, body.requestedMessage || params.requestedMessage || "MeterValues", connId);
+      return res.json({ success: true, result, response: result });
+    }
+
+    return res.status(400).json({ success: false, error: `Unsupported command action: ${action}` });
+  } catch (err) {
+    console.error(`[Command Dispatch] Error executing ${action} on ${safeId}:`, err.message);
     return res.status(500).json({ success: false, error: err.message });
   }
 });

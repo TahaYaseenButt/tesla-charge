@@ -1,6 +1,6 @@
 import { db, rtdb } from "../config/firebase.js";
-import { collection, query, where, onSnapshot, doc, updateDoc, getDocs, limit } from "firebase/firestore";
-import { ref, get } from "firebase/database";
+import { collection, query, where, onSnapshot, doc, getDoc, updateDoc, getDocs, limit } from "firebase/firestore";
+import { ref, get, update } from "firebase/database";
 import { ocppServer } from "../ocpp/OCPPServer.js";
 import { getKarachiIso } from "../utils/time.js";
 
@@ -19,7 +19,7 @@ export function startCommandListener() {
         if (change.type === "added") {
           const commandDoc = change.doc;
           const data = commandDoc.data();
-          const { chargePointId, action, connectorId, transactionId, type, idTag } = data;
+          const { chargePointId, action, connectorId, transactionId, type, idTag, userId, userEmail } = data;
           const safeId = (chargePointId || "").trim().toLowerCase() || "charger1";
 
           console.log(`[CommandListener] Received pending command [${action}] for charger [${safeId}] by user [${data.userId || data.idTag || 'Unknown'}]`);
@@ -126,14 +126,21 @@ export function startCommandListener() {
 
               // 1. First priority: Check what transaction is ACTUALLY active on this connector in RTDB
               try {
-                const snap = await get(ref(rtdb, `live/${safeKey(safeId)}/activeTx/${connectorId || 1}`));
-                if (snap.exists()) {
-                  const tx = snap.val();
-                  if (tx && tx.transactionId && Number(tx.transactionId) < 1000000000000) {
-                    targetTxId = Number(tx.transactionId);
+                const cId = connectorId || 1;
+                const liveSnap = await get(ref(rtdb, `live/${safeKey(safeId)}`));
+                if (liveSnap.exists()) {
+                  const live = liveSnap.val() || {};
+                  const txObj =
+                    live?.connectors?.[cId]?.activeTx ||
+                    live?.activeTx?.[cId] ||
+                    live?.activeTransactions?.[cId] ||
+                    live?.activeTransaction ||
+                    null;
+                  if (txObj && txObj.transactionId && Number(txObj.transactionId) < 1000000000000) {
+                    targetTxId = Number(txObj.transactionId);
                     console.log(`[CommandListener] Resolved physical active tx from RTDB: #${targetTxId}`);
                   }
-                  sessionOwnerId = tx?.userId || null;
+                  sessionOwnerId = txObj?.userId || null;
                 }
               } catch (lookupErr) {
                 console.warn(`[CommandListener] Active tx lookup notice:`, lookupErr.message);
