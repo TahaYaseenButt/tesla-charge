@@ -32,6 +32,20 @@
       animation: skelShimmer 1.3s ease-in-out infinite;
       border-radius: 8px;
     }
+    @keyframes tcSpin {
+      to { transform: rotate(360deg); }
+    }
+    .btn-spinner {
+      width: 12px;
+      height: 12px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 9999px;
+      display: inline-block;
+      animation: tcSpin 0.65s linear infinite;
+      vertical-align: -2px;
+      flex-shrink: 0;
+    }
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #DBDBDB; border-radius: 4px; }
@@ -588,19 +602,19 @@
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              <button onclick="runStationAction('start')" class="py-2.5 rounded-lg bg-[#0095F6] text-white text-xs font-semibold">
+              <button id="btn-modal-start" onclick="runStationAction('start')" class="py-2.5 rounded-lg bg-[#0095F6] hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
                 Start
               </button>
-              <button onclick="runStationAction('stop')" class="py-2.5 rounded-lg bg-[#EF4444] text-white text-xs font-semibold">
+              <button id="btn-modal-stop" onclick="runStationAction('stop')" class="py-2.5 rounded-lg bg-[#EF4444] hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
                 Stop
               </button>
-              <button onclick="runStationAction('unlock')" class="py-2.5 rounded-lg bg-white text-[#111111] text-xs font-semibold">
+              <button id="btn-modal-unlock" onclick="runStationAction('unlock')" class="py-2.5 rounded-lg bg-white hover:bg-[#F9F9F9] disabled:opacity-60 disabled:cursor-not-allowed text-[#111111] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
                 Unlock
               </button>
-              <button onclick="runStationAction('reset_soft')" class="py-2.5 rounded-lg bg-white text-[#111111] text-xs font-semibold">
+              <button id="btn-modal-reset_soft" onclick="runStationAction('reset_soft')" class="py-2.5 rounded-lg bg-white hover:bg-[#F9F9F9] disabled:opacity-60 disabled:cursor-not-allowed text-[#111111] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
                 Soft Reboot
               </button>
-              <button onclick="runStationAction('reset_hard')" class="col-span-2 sm:col-span-1 py-2.5 rounded-lg bg-white text-[#EF4444] text-xs font-semibold">
+              <button id="btn-modal-reset_hard" onclick="runStationAction('reset_hard')" class="col-span-2 sm:col-span-1 py-2.5 rounded-lg bg-white hover:bg-[#F9F9F9] disabled:opacity-60 disabled:cursor-not-allowed text-[#EF4444] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
                 Hard Reboot
               </button>
             </div>
@@ -1330,25 +1344,42 @@
               `}
             </div>
 
-            ${isOnline ? `
+            ${isOnline ? (() => {
+              const pKey = c.id.toLowerCase();
+              let pending = pendingCardAction[pKey];
+              if (pending && pending.phase === 'waiting') {
+                if ((pending.type === 'start' && isAnyCharging) || (pending.type === 'stop' && !isAnyCharging)) {
+                  const doneMsg = pending.type === 'start' ? `${c.id} is now charging` : `${c.id} charging stopped`;
+                  clearPendingCardAction(c.id);
+                  showToast(doneMsg, 'success');
+                  pending = null;
+                }
+              }
+              const isStarting = pending?.type === 'start';
+              const isStopping = pending?.type === 'stop';
+              const isUnlocking = pending?.type === 'unlock';
+              const isBusy = Boolean(pending);
+              const showStopBtn = isStopping || (isAnyCharging && !isStarting);
+              return `
               <div class="flex items-center gap-2">
                 <button onclick="openStationModal('${escapeHtml(c.id)}', 'controls')" class="flex-1 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
                   Control
                 </button>
-                ${isAnyCharging ? `
-                  <button onclick="quickStopStation('${escapeHtml(c.id)}')" class="px-3.5 py-2 rounded-lg bg-[#EF4444] hover:opacity-90 text-white text-xs font-semibold transition">
-                    Stop
+                ${showStopBtn ? `
+                  <button onclick="quickStopStation('${escapeHtml(c.id)}')" ${isBusy ? 'disabled' : ''} class="px-3.5 py-2 rounded-lg bg-[#EF4444] hover:opacity-90 disabled:opacity-70 disabled:cursor-wait text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition min-w-[72px]">
+                    ${isStopping ? `<span class="btn-spinner"></span><span>Stopping...</span>` : 'Stop'}
                   </button>
                 ` : `
-                  <button onclick="quickStartStation('${escapeHtml(c.id)}')" class="px-3.5 py-2 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
-                    Start
+                  <button onclick="quickStartStation('${escapeHtml(c.id)}')" ${isBusy ? 'disabled' : ''} class="px-3.5 py-2 rounded-lg bg-[#0095F6] hover:opacity-90 disabled:opacity-70 disabled:cursor-wait text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition min-w-[72px]">
+                    ${isStarting ? `<span class="btn-spinner"></span><span>Starting...</span>` : 'Start'}
                   </button>
                 `}
-                <button onclick="quickUnlockStation('${escapeHtml(c.id)}')" class="px-3 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
-                  Unlock
+                <button onclick="quickUnlockStation('${escapeHtml(c.id)}')" ${isBusy ? 'disabled' : ''} class="px-3 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] disabled:opacity-60 disabled:cursor-wait text-[#111111] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
+                  ${isUnlocking ? `<span class="btn-spinner"></span><span>Unlocking...</span>` : 'Unlock'}
                 </button>
               </div>
-            ` : `
+              `;
+            })() : `
               <div class="flex items-center gap-2">
                 <button onclick="openStationModal('${escapeHtml(c.id)}', 'history')" class="flex-1 py-2 rounded-lg bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] text-xs font-semibold transition">
                   History
@@ -1459,13 +1490,62 @@
       }
     }
 
-    function showModalStatus(msg, isError = false) {
+    function showModalStatus(msg, isErrorOrMode = false) {
       const box = document.getElementById('modal-action-status');
       box.classList.remove('hidden');
-      box.textContent = msg;
-      box.className = isError
-        ? 'p-3 rounded-xl text-xs font-semibold bg-[#FEF2F2] text-[#EF4444]'
-        : 'p-3 rounded-xl text-xs font-semibold bg-[#ECFDF5] text-[#059669]';
+      const mode = typeof isErrorOrMode === 'string'
+        ? isErrorOrMode
+        : (isErrorOrMode ? 'error' : 'success');
+      if (mode === 'loading') {
+        box.className = 'p-3 rounded-xl text-xs font-semibold bg-[#EFF6FF] text-[#1D4ED8] flex items-center gap-2';
+        box.innerHTML = `<span class="btn-spinner"></span><span>${escapeHtml(msg)}</span>`;
+      } else if (mode === 'error') {
+        box.className = 'p-3 rounded-xl text-xs font-semibold bg-[#FEF2F2] text-[#EF4444]';
+        box.textContent = msg;
+      } else {
+        box.className = 'p-3 rounded-xl text-xs font-semibold bg-[#ECFDF5] text-[#059669]';
+        box.textContent = msg;
+      }
+    }
+
+    const pendingCardAction = {};
+    let toastTimer = null;
+
+    function clearPendingCardAction(id) {
+      const key = String(id || '').toLowerCase();
+      if (pendingCardAction[key]?.timeout) {
+        clearTimeout(pendingCardAction[key].timeout);
+      }
+      delete pendingCardAction[key];
+    }
+
+    function showToast(msg, mode = 'info') {
+      const el = document.getElementById('global-toast');
+      if (!el) return;
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      }
+      let tone = 'bg-[#111111] text-white border-[#262626]';
+      let icon = '';
+      if (mode === 'loading') {
+        tone = 'bg-[#111111] text-white border-[#262626]';
+        icon = '<span class="btn-spinner"></span>';
+      } else if (mode === 'success') {
+        tone = 'bg-[#065F46] text-white border-[#047857]';
+        icon = '<span>✓</span>';
+      } else if (mode === 'error') {
+        tone = 'bg-[#DC2626] text-white border-[#B91C1C]';
+        icon = '<span>!</span>';
+      }
+      el.className = `fixed bottom-5 right-5 z-[90] max-w-sm px-4 py-3 rounded-xl border shadow-lg text-xs font-semibold flex items-center gap-2.5 transition-all ${tone}`;
+      el.innerHTML = `${icon}<span>${escapeHtml(msg)}</span>`;
+      el.classList.remove('hidden');
+      if (mode !== 'loading') {
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 4200);
+      }
     }
 
     function updateModalDetails() {
@@ -1490,12 +1570,38 @@
       document.getElementById('tele-ws').textContent = selectedCharger.isOnline ? 'Online' : 'Offline';
     }
 
+    const MODAL_ACTION_META = {
+      start: { btnId: 'btn-modal-start', label: 'Start', busy: 'Starting...', sent: 'Sending Remote Start' },
+      stop: { btnId: 'btn-modal-stop', label: 'Stop', busy: 'Stopping...', sent: 'Sending Remote Stop' },
+      unlock: { btnId: 'btn-modal-unlock', label: 'Unlock', busy: 'Unlocking...', sent: 'Sending Unlock' },
+      reset_soft: { btnId: 'btn-modal-reset_soft', label: 'Soft Reboot', busy: 'Rebooting...', sent: 'Sending Soft Reboot' },
+      reset_hard: { btnId: 'btn-modal-reset_hard', label: 'Hard Reboot', busy: 'Rebooting...', sent: 'Sending Hard Reboot' },
+    };
+
+    function setModalActionBusy(activeKind) {
+      Object.entries(MODAL_ACTION_META).forEach(([kind, meta]) => {
+        const btn = document.getElementById(meta.btnId);
+        if (!btn) return;
+        btn.disabled = Boolean(activeKind);
+        if (activeKind === kind) {
+          btn.innerHTML = `<span class="btn-spinner"></span><span>${meta.busy}</span>`;
+        } else {
+          btn.textContent = meta.label;
+        }
+      });
+    }
+
     async function runStationAction(kind) {
       if (!selectedCharger || !selectedCharger.isOnline) return;
       const id = selectedCharger.id;
       const connectorId = Number(document.getElementById('modal-gun-select').value || 1);
       const idTag = document.getElementById('modal-idtag-input').value || 'ADMIN';
-      showModalStatus('...');
+      if (kind === 'reset_hard' && !confirm(`Hard reboot ${id}?`)) return;
+
+      const meta = MODAL_ACTION_META[kind] || { sent: 'Sending command' };
+      setModalActionBusy(kind);
+      showModalStatus(`${meta.sent} to ${id}...`, 'loading');
+      showToast(`${meta.sent} to ${id}...`, 'loading');
 
       try {
         let url = '';
@@ -1513,7 +1619,6 @@
           url = `/api/chargers/${id}/reset`;
           body = { type: 'Soft' };
         } else if (kind === 'reset_hard') {
-          if (!confirm(`Hard reboot ${id}?`)) return;
           url = `/api/chargers/${id}/reset`;
           body = { type: 'Hard' };
         }
@@ -1525,14 +1630,28 @@
         });
         const data = await res.json();
         if (data.success) {
-          const statusStr = data.result?.status ? ` (${data.result.status})` : '';
-          showModalStatus(`Done${statusStr}`);
-          setTimeout(fetchChargers, 900);
+          const ocppStatus = data.result?.status || '';
+          const isRejected = ocppStatus.toLowerCase() === 'rejected';
+          if (isRejected) {
+            showModalStatus(`${meta.label} rejected by ${id}`, 'error');
+            showToast(`${meta.label} rejected by ${id}`, 'error');
+          } else {
+            const detail = ocppStatus ? `${meta.label} ${ocppStatus} — updating charger...` : `${meta.label} sent — updating charger...`;
+            showModalStatus(detail, 'success');
+            showToast(`${id}: ${detail}`, 'success');
+            setTimeout(fetchChargers, 900);
+            setTimeout(fetchChargers, 2600);
+            setTimeout(fetchChargers, 4500);
+          }
         } else {
-          showModalStatus(data.error || 'Failed', true);
+          showModalStatus(data.error || 'Failed', 'error');
+          showToast(data.error || 'Command failed', 'error');
         }
       } catch (err) {
-        showModalStatus(err.message, true);
+        showModalStatus(err.message, 'error');
+        showToast(err.message, 'error');
+      } finally {
+        setModalActionBusy(null);
       }
     }
 
@@ -1635,6 +1754,13 @@
     async function quickStartStation(id) {
       const c = chargers.find(x => x.id.toLowerCase() === id.toLowerCase());
       if (!c || !c.isOnline) return;
+      const key = id.toLowerCase();
+      if (pendingCardAction[key]) return;
+
+      pendingCardAction[key] = { type: 'start', phase: 'sending' };
+      renderChargersGrid();
+      showToast(`Sending Start command to ${id}...`, 'loading');
+
       try {
         const res = await fetch(`/api/chargers/${id}/start`, {
           method: 'POST',
@@ -1642,16 +1768,52 @@
           body: JSON.stringify({ connectorId: 1, idTag: 'ADMIN' }),
         });
         const data = await res.json();
-        if (!data.success) alert(data.error || 'Failed');
-        setTimeout(fetchChargers, 800);
+        if (!data.success) {
+          clearPendingCardAction(id);
+          renderChargersGrid();
+          showToast(data.error || `Start failed on ${id}`, 'error');
+          return;
+        }
+        const status = String(data.result?.status || '');
+        if (status.toLowerCase() === 'rejected') {
+          clearPendingCardAction(id);
+          renderChargersGrid();
+          showToast(`Start rejected by ${id}`, 'error');
+          return;
+        }
+        pendingCardAction[key] = {
+          type: 'start',
+          phase: 'waiting',
+          timeout: setTimeout(() => {
+            if (pendingCardAction[key]?.phase === 'waiting') {
+              clearPendingCardAction(id);
+              renderChargersGrid();
+              showToast(`Start accepted by ${id}`, 'success');
+            }
+          }, 5500),
+        };
+        renderChargersGrid();
+        showToast(`Start accepted by ${id} — starting session...`, 'loading');
+        setTimeout(fetchChargers, 900);
+        setTimeout(fetchChargers, 2400);
+        setTimeout(fetchChargers, 4200);
       } catch (e) {
-        alert(e.message);
+        clearPendingCardAction(id);
+        renderChargersGrid();
+        showToast(e.message || `Start failed on ${id}`, 'error');
       }
     }
 
     async function quickStopStation(id) {
       const c = chargers.find(x => x.id.toLowerCase() === id.toLowerCase());
       if (!c || !c.isOnline) return;
+      const key = id.toLowerCase();
+      if (pendingCardAction[key]) return;
+
+      pendingCardAction[key] = { type: 'stop', phase: 'sending' };
+      renderChargersGrid();
+      showToast(`Sending Stop command to ${id}...`, 'loading');
+
       try {
         const res = await fetch(`/api/chargers/${id}/stop`, {
           method: 'POST',
@@ -1659,16 +1821,52 @@
           body: JSON.stringify({ connectorId: 1 }),
         });
         const data = await res.json();
-        if (!data.success) alert(data.error || 'Failed');
-        setTimeout(fetchChargers, 800);
+        if (!data.success) {
+          clearPendingCardAction(id);
+          renderChargersGrid();
+          showToast(data.error || `Stop failed on ${id}`, 'error');
+          return;
+        }
+        const status = String(data.result?.status || '');
+        if (status.toLowerCase() === 'rejected') {
+          clearPendingCardAction(id);
+          renderChargersGrid();
+          showToast(`Stop rejected by ${id}`, 'error');
+          return;
+        }
+        pendingCardAction[key] = {
+          type: 'stop',
+          phase: 'waiting',
+          timeout: setTimeout(() => {
+            if (pendingCardAction[key]?.phase === 'waiting') {
+              clearPendingCardAction(id);
+              renderChargersGrid();
+              showToast(`Stop accepted by ${id}`, 'success');
+            }
+          }, 5500),
+        };
+        renderChargersGrid();
+        showToast(`Stop accepted by ${id} — stopping session...`, 'loading');
+        setTimeout(fetchChargers, 900);
+        setTimeout(fetchChargers, 2400);
+        setTimeout(fetchChargers, 4200);
       } catch (e) {
-        alert(e.message);
+        clearPendingCardAction(id);
+        renderChargersGrid();
+        showToast(e.message || `Stop failed on ${id}`, 'error');
       }
     }
 
     async function quickUnlockStation(id) {
       const c = chargers.find(x => x.id.toLowerCase() === id.toLowerCase());
       if (!c || !c.isOnline) return;
+      const key = id.toLowerCase();
+      if (pendingCardAction[key]) return;
+
+      pendingCardAction[key] = { type: 'unlock', phase: 'sending' };
+      renderChargersGrid();
+      showToast(`Sending Unlock command to ${id}...`, 'loading');
+
       try {
         const res = await fetch(`/api/chargers/${id}/unlock`, {
           method: 'POST',
@@ -1676,9 +1874,18 @@
           body: JSON.stringify({ connectorId: 1 }),
         });
         const data = await res.json();
-        if (!data.success) alert(data.error || 'Failed');
+        clearPendingCardAction(id);
+        renderChargersGrid();
+        if (!data.success) {
+          showToast(data.error || `Unlock failed on ${id}`, 'error');
+        } else {
+          const status = data.result?.status || 'Sent';
+          showToast(`Unlock ${id}: ${status}`, status.toLowerCase().includes('fail') || status.toLowerCase().includes('not') ? 'error' : 'success');
+        }
       } catch (e) {
-        alert(e.message);
+        clearPendingCardAction(id);
+        renderChargersGrid();
+        showToast(e.message || `Unlock failed on ${id}`, 'error');
       }
     }
 
@@ -3155,5 +3362,6 @@
 
     checkAdminSession();
   </script>
+  <div id="global-toast" class="hidden"></div>
 </body>
 </html>
