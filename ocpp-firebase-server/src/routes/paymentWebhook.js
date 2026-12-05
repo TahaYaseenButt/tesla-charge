@@ -943,14 +943,11 @@ apiRouter.get("/chargers/:chargePointId/history", async (req, res) => {
     try {
       const q = query(
         collection(db, "transactions"),
-        orderBy("startTime", "desc"),
-        limit(250)
+        where("chargePointId", "==", cleanId)
       );
       const snap = await getDocs(q);
       snap.docs.forEach((d) => {
         const tx = { id: d.id, ...d.data() };
-        const txCharger = String(tx.chargePointId || "").trim().toLowerCase();
-        if (txCharger !== cleanId) return;
         const kwh = Number(tx.energyDeliveredKwh) || (Number(tx.energyDeliveredWh) > 0 ? Number(tx.energyDeliveredWh) / 1000 : 0);
         if (kwh <= 0) return;
         const key = String(tx.transactionId || tx.id || "").trim();
@@ -958,7 +955,9 @@ apiRouter.get("/chargers/:chargePointId/history", async (req, res) => {
         const prev = mergedMap.get(key);
         mergedMap.set(key, { ...(prev || {}), ...tx, chargePointId: cleanId });
       });
-    } catch (_fsErr) {}
+    } catch (fsErr) {
+      console.warn(`[API Warning] /api/chargers/${cleanId}/history Firestore query:`, fsErr.message);
+    }
 
     const history = Array.from(mergedMap.values()).sort((a, b) => {
       const tA = new Date(a.createdAt || a.startTime || a.stopTime || a.updatedAt || 0).getTime();
