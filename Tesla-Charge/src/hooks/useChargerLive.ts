@@ -34,6 +34,8 @@ export function useChargerLive(chargerId: string) {
   const [connector1, setConnector1] = useState<LiveConnectorData>({ status: 'Available' });
   const [connector2, setConnector2] = useState<LiveConnectorData>({ status: 'Available' });
   const [tariffRate, setTariffRate] = useState<number | null>(null);
+  const [hardwareModel, setHardwareModel] = useState<string | null>(null);
+  const [powerLimits, setPowerLimits] = useState<Record<string, { unit?: string; limitKw?: number | null; limitAmps?: number | null }>>({});
   const [serverTimeOffset, setServerTimeOffset] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -49,6 +51,7 @@ export function useChargerLive(chargerId: string) {
       if (c?.status) setIsOnline(c.status === 'Online');
       if (c?.lastHeartbeat) setLastHeartbeat(c.lastHeartbeat);
       if (c?.tariffRate) setTariffRate(Number(c.tariffRate));
+      if (c?.hardwareModel) setHardwareModel(String(c.hardwareModel));
     });
     getLocalConnectorData(cleanId, '1').then((c1) => {
       if (c1?.status) setConnector1((prev) => ({ ...prev, ...c1 }));
@@ -76,6 +79,10 @@ export function useChargerLive(chargerId: string) {
       setIsOnline(online);
       if (charger.lastHeartbeat) setLastHeartbeat(charger.lastHeartbeat);
       if (charger.tariffRate) setTariffRate(Number(charger.tariffRate));
+      if (charger.hardwareModel) setHardwareModel(String(charger.hardwareModel));
+      if (live.powerLimits && typeof live.powerLimits === 'object') {
+        setPowerLimits(live.powerLimits);
+      }
 
       // Connector 1
       const c1Raw = connectors.find((c: any) => c.connectorId === 1) || {};
@@ -132,6 +139,7 @@ export function useChargerLive(chargerId: string) {
       saveLocalChargerData(cleanId, {
         status: online ? 'Online' : 'Offline',
         lastHeartbeat: charger.lastHeartbeat,
+        ...(charger.hardwareModel ? { hardwareModel: charger.hardwareModel } : {}),
       });
 
       setLoading(false);
@@ -159,6 +167,8 @@ export function useChargerLive(chargerId: string) {
     bothConnected,
     serverTimeOffset,
     tariffRate,
+    hardwareModel,
+    powerLimits,
     loading,
   };
 }

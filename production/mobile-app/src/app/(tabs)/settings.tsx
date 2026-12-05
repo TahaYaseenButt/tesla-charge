@@ -30,7 +30,7 @@ import {
   validateOcppTag,
   NfcValidationResult,
 } from '@/services/nfc';
-import { UI, useHeaderTopPadding } from '@/constants/theme';
+import { UI, GLASS_CARD, GLASS_PILL, useHeaderTopPadding } from '@/constants/theme';
 
 interface RfidCardItem {
   idTag: string;
@@ -262,7 +262,11 @@ export default function SettingsScreen() {
   };
 
   const displayModel =
-    chargerModel === '30kW' || chargerModel === 'EVX_30KW'
+    chargerModel === '21kW' ||
+    chargerModel?.toLowerCase().includes('21') ||
+    chargerModel?.toLowerCase().includes('ac')
+      ? '21 kW AC'
+      : chargerModel === '30kW' || chargerModel === 'EVX_30KW'
       ? '30 kW'
       : chargerModel === '240kW' ||
         chargerModel === '220kW' ||
@@ -529,17 +533,18 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: 'transparent',
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: Platform.OS === 'ios' ? 54 : 32,
     paddingBottom: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.56)',
     borderBottomWidth: UI.hairline,
-    borderBottomColor: UI.border,
+    borderBottomColor: UI.glassBorder,
   },
   topTitle: {
     fontSize: 22,
@@ -548,10 +553,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   pill: {
-    backgroundColor: UI.surface,
+    ...GLASS_PILL,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: UI.pill,
   },
   pillText: {
     fontSize: 13,
@@ -560,12 +564,11 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingBottom: 48,
+    paddingBottom: 108,
     gap: 16,
   },
   group: {
-    backgroundColor: UI.surface,
-    borderRadius: UI.radius,
+    ...GLASS_CARD,
     overflow: 'hidden',
   },
   row: {
@@ -619,8 +622,10 @@ const styles = StyleSheet.create({
     color: UI.subtext,
   },
   tariffInput: {
-    backgroundColor: UI.bg,
-    borderRadius: 8,
+    backgroundColor: UI.surfaceStrong,
+    borderWidth: 1,
+    borderColor: UI.glassBorder,
+    borderRadius: 10,
     paddingHorizontal: 10,
     height: 34,
     minWidth: 68,
@@ -633,7 +638,7 @@ const styles = StyleSheet.create({
     backgroundColor: UI.blue,
     paddingHorizontal: 14,
     height: 34,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -660,14 +665,16 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    backgroundColor: 'rgba(15, 23, 42, 0.28)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: UI.bg,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    borderTopWidth: 1,
+    borderColor: UI.glassBorder,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 18,
     paddingTop: 10,
     paddingBottom: 34,
   },

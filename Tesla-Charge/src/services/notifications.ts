@@ -100,8 +100,11 @@ Notifications.setNotificationHandler({
   },
 });
 
+const isExpoGo =
+  Constants.executionEnvironment === 'storeClient' || Constants.appOwnership === 'expo';
+
 async function ensureAndroidChannel() {
-  if (Platform.OS !== 'android') return;
+  if (Platform.OS !== 'android' || isExpoGo) return;
   try {
     await Notifications.setNotificationChannelAsync(NOTIF_CHANNEL_ID, {
       name: 'Charging Status & Alerts',
@@ -136,6 +139,7 @@ ensureAndroidChannel();
  * Request notification permissions and register push token directly with server and Firestore
  */
 export async function registerForPushNotificationsAsync(userId?: string, chargerId: string = 'charger1') {
+  if (isExpoGo) return null;
   const enabled = await getNotificationsEnabled();
   if (!enabled) return null;
 

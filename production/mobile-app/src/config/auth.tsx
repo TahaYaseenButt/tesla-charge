@@ -1,7 +1,20 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
+import {
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithCredential,
+  sendSignInLinkToEmail,
+  isSignInWithEmailLink,
+  signInWithEmailLink,
+  sendPasswordResetEmail,
+  fetchSignInMethodsForEmail,
+} from 'firebase/auth';
 import { apiRequest, setAuthToken, getAuthToken } from './api';
-import { firebaseConfig, parseFirestoreFields } from './firebase';
+import { auth, firebaseConfig, parseFirestoreFields } from './firebase';
 
 export interface StationLocation {
   latitude: number;
@@ -39,6 +52,10 @@ interface AuthContextType {
   currency: string;
   login: (email: string, pass: string, targetId?: string) => Promise<LoginResult>;
   register: (email: string, pass: string, targetId?: string) => Promise<LoginResult>;
+  loginWithGoogle: () => Promise<LoginResult>;
+  sendEmailLink: (email: string) => Promise<{ success: boolean; error?: string }>;
+  completeEmailLink: (linkUrl: string, emailOverride?: string) => Promise<LoginResult>;
+  resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   saveSetup: (model: string, id: string, loc: StationLocation | null) => Promise<void>;
   saveTariffRate: (rate: number, curr?: string) => Promise<void>;
@@ -57,6 +74,10 @@ const AuthContext = createContext<AuthContextType>({
   currency: 'PKR',
   login: async () => ({ success: false, isConfigured: false }),
   register: async () => ({ success: false, isConfigured: false }),
+  loginWithGoogle: async () => ({ success: false, isConfigured: false }),
+  sendEmailLink: async () => ({ success: false }),
+  completeEmailLink: async () => ({ success: false, isConfigured: false }),
+  resetPassword: async () => ({ success: false }),
   logout: async () => {},
   saveSetup: async () => {},
   saveTariffRate: async () => {},
@@ -70,6 +91,11 @@ const CHARGER_MODEL_KEY = '@tesla_charge_model';
 const LOCATION_KEY = '@tesla_charge_location';
 const TARIFF_KEY = '@tesla_charge_tariff_rate';
 const CURRENCY_KEY = '@tesla_charge_currency';
+
+const EMAIL_LINK_PENDING_KEY = '@tesla_charge_email_link_pending';
+const GOOGLE_WEB_CLIENT_ID =
+  process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
+  '797990386202-r8c5ra4kl34n09kpue7r7gseosoas5q0.apps.googleusercontent.com';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
@@ -566,6 +592,272 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   };
 
+  const finalizeFirebaseUser = async (fbUser: any): Promise<LoginResult> => {
+    const idToken = await fbUser.getIdToken(true);
+    const uid = fbUser.uid;
+    const userEmail = fbUser.email || '';
+    const displayName = fbUser.displayName || userEmail.split('@')[0] || 'User';
+    const providerIds: string[] = Array.isArray(fbUser.providerData)
+      ? fbUser.providerData.map((p: any) => String(p?.providerId || '')).filter(Boolean)
+      : [];
+    const primaryProvider =
+      providerIds.includes('google.com') && !providerIds.includes('password') ? 'google' : 'password';
+
+    let assignedStation = '';
+    let assignedModel = '';
+
+    try {
+      const userDocRes = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/users/${uid}`,
+        {
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+            Accept: 'application/json',
+          },
+        }
+      );
+      if (userDocRes.ok) {
+        const docData = await userDocRes.json();
+        const fields = parseFirestoreFields(docData.fields || {});
+        if (fields.defaultChargerId || fields.stationId) {
+          assignedStation = String(fields.defaultChargerId || fields.stationId).trim().toLowerCase();
+        }
+        if (fields.defaultChargerModel) {
+          assignedModel = String(fields.defaultChargerModel);
+        }
+        fetch(
+          `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/users/${uid}?updateMask.fieldPaths=authProvider&updateMask.fieldPaths=authProviders&updateMask.fieldPaths=lastLoginAt&updateMask.fieldPaths=email`,
+          {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${idToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              fields: {
+                email: { stringValue: userEmail },
+                authProvider: { stringValue: primaryProvider },
+                authProviders: {
+                  arrayValue: { values: providerIds.map((p) => ({ stringValue: p })) },
+                },
+                lastLoginAt: { stringValue: new Date().toISOString() },
+              },
+            }),
+          }
+        ).catch(() => {});
+      } else if (userDocRes.status === 404) {
+        await fetch(
+          `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/users/${uid}`,
+          {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${idToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              fields: {
+                uid: { stringValue: uid },
+                email: { stringValue: userEmail },
+                displayName: { stringValue: displayName },
+                authProvider: { stringValue: primaryProvider },
+                authProviders: {
+                  arrayValue: { values: providerIds.map((p) => ({ stringValue: p })) },
+                },
+                stationId: { stringValue: '' },
+                defaultChargerId: { stringValue: '' },
+                role: { stringValue: 'driver' },
+                setupCompleted: { booleanValue: false },
+                createdAt: { stringValue: new Date().toISOString() },
+                lastLoginAt: { stringValue: new Date().toISOString() },
+              },
+            }),
+          }
+        );
+      }
+    } catch (_e) {}
+
+    const userProfile: UserProfile = {
+      uid,
+      email: userEmail,
+      displayName,
+      stationId: assignedStation,
+      defaultChargerId: assignedStation,
+      defaultChargerModel: assignedModel,
+      role: 'driver',
+    };
+
+    await setAuthToken(idToken);
+    const configured = Boolean(assignedStation);
+    setIsAuthenticated(true);
+    setUser(userProfile);
+    setChargerId(assignedStation);
+    if (assignedModel) setChargerModel(assignedModel);
+    setIsConfigured(configured);
+
+    await AsyncStorage.setItem(AUTH_KEY, 'true');
+    await AsyncStorage.setItem(USER_KEY, JSON.stringify(userProfile));
+    if (assignedStation) {
+      await AsyncStorage.setItem(CHARGER_ID_KEY, assignedStation);
+      await fetchRemoteConfig(assignedStation);
+    } else {
+      await AsyncStorage.removeItem(CHARGER_ID_KEY);
+    }
+    if (assignedModel) {
+      await AsyncStorage.setItem(CHARGER_MODEL_KEY, assignedModel);
+    }
+
+    return { success: true, isConfigured: configured };
+  };
+
+  const loginWithGoogle = async (): Promise<LoginResult> => {
+    try {
+      if (Platform.OS === 'web') {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const cred = await signInWithPopup(auth, provider);
+        if (!cred?.user) {
+          return { success: false, isConfigured: false, error: 'Google sign-in was cancelled.' };
+        }
+        return await finalizeFirebaseUser(cred.user);
+      }
+
+      const returnUrl = Linking.createURL('/login');
+      const redirectUri = 'https://tesla-charge.online/auth/google-callback';
+      const nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      const authUrl =
+        `https://accounts.google.com/o/oauth2/v2/auth?` +
+        new URLSearchParams({
+          client_id: GOOGLE_WEB_CLIENT_ID,
+          redirect_uri: redirectUri,
+          response_type: 'id_token',
+          scope: 'openid email profile',
+          prompt: 'select_account',
+          nonce,
+          state: returnUrl,
+        }).toString();
+
+      const res = await WebBrowser.openAuthSessionAsync(authUrl, returnUrl);
+      if (res.type !== 'success' || !res.url) {
+        return { success: false, isConfigured: false, error: 'Google sign-in was cancelled.' };
+      }
+
+      const hashPart = res.url.split('#')[1] || res.url.split('?')[1] || '';
+      const params = new URLSearchParams(hashPart);
+      const idToken = params.get('id_token');
+      if (!idToken) {
+        return { success: false, isConfigured: false, error: 'No Google ID token returned.' };
+      }
+
+      const googleCred = GoogleAuthProvider.credential(idToken);
+      const cred = await signInWithCredential(auth, googleCred);
+      return await finalizeFirebaseUser(cred.user);
+    } catch (err: any) {
+      return {
+        success: false,
+        isConfigured: false,
+        error: err?.message || 'Google sign-in failed.',
+      };
+    }
+  };
+
+  const sendEmailLink = async (emailInput: string): Promise<{ success: boolean; error?: string }> => {
+    const email = emailInput.trim();
+    if (!email || !email.includes('@')) {
+      return { success: false, error: 'Please enter a valid email address.' };
+    }
+    try {
+      const continueUrl =
+        Platform.OS === 'web' && typeof window !== 'undefined'
+          ? `${window.location.origin}/login`
+          : `https://${firebaseConfig.authDomain}/login`;
+
+      await sendSignInLinkToEmail(auth, email, {
+        url: continueUrl,
+        handleCodeInApp: true,
+        iOS: { bundleId: 'com.teslacharge.app' },
+        android: { packageName: 'com.teslacharge.app', installApp: true },
+      });
+      await AsyncStorage.setItem(EMAIL_LINK_PENDING_KEY, email);
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Could not send sign-in link. Enable Email Link in Firebase Auth.',
+      };
+    }
+  };
+
+  const completeEmailLink = async (linkUrl: string, emailOverride?: string): Promise<LoginResult> => {
+    try {
+      if (!isSignInWithEmailLink(auth, linkUrl)) {
+        return { success: false, isConfigured: false, error: 'Invalid or expired email sign-in link.' };
+      }
+      const savedEmail = (emailOverride || (await AsyncStorage.getItem(EMAIL_LINK_PENDING_KEY)) || '').trim();
+      if (!savedEmail) {
+        return {
+          success: false,
+          isConfigured: false,
+          error: 'Please enter your email address to complete sign-in.',
+        };
+      }
+      const cred = await signInWithEmailLink(auth, savedEmail, linkUrl);
+      await AsyncStorage.removeItem(EMAIL_LINK_PENDING_KEY);
+      return await finalizeFirebaseUser(cred.user);
+    } catch (err: any) {
+      return {
+        success: false,
+        isConfigured: false,
+        error: err?.message || 'Failed to verify email link.',
+      };
+    }
+  };
+
+  const resetPassword = async (emailInput: string): Promise<{ success: boolean; error?: string }> => {
+    const email = emailInput.trim();
+    if (!email || !email.includes('@')) {
+      return { success: false, error: 'Enter a valid email address.' };
+    }
+    try {
+      const [methodsRes, serverCheck] = await Promise.all([
+        fetchSignInMethodsForEmail(auth, email).catch(() => [] as string[]),
+        apiRequest<{ success: boolean; exists?: boolean; authProvider?: string | null; providers?: string[] }>(
+          '/api/auth/check-reset-method',
+          { method: 'POST', body: { email }, timeoutMs: 8000 }
+        ).catch(() => null),
+      ]);
+
+      const methods = Array.isArray(methodsRes) ? methodsRes : [];
+      const serverExists = serverCheck?.exists;
+      const serverProvider = serverCheck?.authProvider;
+      const serverProviders = Array.isArray(serverCheck?.providers) ? serverCheck.providers : [];
+
+      const hasPassword = methods.includes('password') || serverProviders.includes('password') || serverProvider === 'password';
+      const hasGoogle = methods.includes('google.com') || serverProviders.includes('google.com') || serverProvider === 'google';
+
+      if (serverCheck?.success && !serverExists && methods.length === 0) {
+        return {
+          success: false,
+          error: 'No account found with this email address. Please sign up first.',
+        };
+      }
+
+      if (hasGoogle && !hasPassword) {
+        return {
+          success: false,
+          error: 'This account was created with Google. Please tap "Continue with Google" to sign in.',
+        };
+      }
+
+      await sendPasswordResetEmail(auth, email);
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Could not send password reset email.',
+      };
+    }
+  };
+
   const logout = async () => {
     setIsAuthenticated(false);
     setUser(null);
@@ -685,6 +977,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currency,
         login,
         register,
+        loginWithGoogle,
+        sendEmailLink,
+        completeEmailLink,
+        resetPassword,
         logout,
         saveSetup,
         saveTariffRate,

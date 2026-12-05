@@ -13,9 +13,17 @@ import {
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useAuth } from '@/config/auth';
-import { UI, useHeaderTopPadding } from '@/constants/theme';
+import { UI, GLASS_CARD, GLASS_PILL, useHeaderTopPadding } from '@/constants/theme';
+import { AmbientGlassBackdrop } from '@/components/ui/GlassSurface';
 
 export const AVAILABLE_MODELS = [
+  {
+    id: '21kW',
+    name: '21 kW AC',
+    guns: 1,
+    gunsLabel: '1 Gun · AC',
+    image: require('@/assets/images/models/charger_21kw.png'),
+  },
   {
     id: '30kW',
     name: '30 kW',
@@ -51,7 +59,11 @@ export default function SetupScreen() {
   const [step, setStep] = useState<1 | 2>(1);
 
   const [selectedModel, setSelectedModel] = useState<string>(
-    initialModel === '30kW' || initialModel === 'EVX_30KW'
+    initialModel === '21kW' ||
+      initialModel?.toLowerCase().includes('21') ||
+      initialModel?.toLowerCase().includes('ac')
+      ? '21kW'
+      : initialModel === '30kW' || initialModel === 'EVX_30KW'
       ? '30kW'
       : initialModel === '240kW' ||
         initialModel === '220kW' ||
@@ -83,6 +95,7 @@ export default function SetupScreen() {
 
   return (
     <View style={styles.container}>
+      <AmbientGlassBackdrop />
       <View style={[styles.topBar, { paddingTop: headerTop }]}>
         <Text style={styles.topTitle}>{step === 1 ? 'Model' : 'Station ID'}</Text>
         <View style={styles.topRight}>
@@ -205,11 +218,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: Platform.OS === 'ios' ? 54 : 32,
     paddingBottom: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.56)',
     borderBottomWidth: UI.hairline,
-    borderBottomColor: UI.border,
+    borderBottomColor: UI.glassBorder,
   },
   topTitle: {
     fontSize: 22,
@@ -223,10 +237,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pill: {
-    backgroundColor: UI.surface,
+    ...GLASS_PILL,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: UI.pill,
   },
   pillText: {
     fontSize: 13,
@@ -240,8 +253,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   listGroup: {
-    backgroundColor: UI.surface,
-    borderRadius: UI.radius,
+    ...GLASS_CARD,
     overflow: 'hidden',
   },
   modelRow: {
@@ -298,13 +310,13 @@ const styles = StyleSheet.create({
     backgroundColor: UI.bg,
   },
   selectedModelBar: {
+    ...GLASS_CARD,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: UI.surface,
     paddingHorizontal: 16,
-    height: 46,
-    borderRadius: 10,
+    height: 48,
+    borderRadius: 14,
   },
   selectedModelLabel: {
     fontSize: 14,
@@ -317,8 +329,8 @@ const styles = StyleSheet.create({
     color: UI.blue,
   },
   input: {
-    backgroundColor: UI.surface,
-    borderRadius: 10,
+    ...GLASS_CARD,
+    borderRadius: 14,
     paddingHorizontal: 16,
     height: 48,
     fontSize: 15,
@@ -330,10 +342,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   secondaryBtn: {
+    ...GLASS_CARD,
     flex: 1,
-    backgroundColor: UI.surface,
-    height: 46,
-    borderRadius: 10,
+    height: 48,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -344,8 +356,8 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     backgroundColor: UI.blue,
-    height: 46,
-    borderRadius: 10,
+    height: 48,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },

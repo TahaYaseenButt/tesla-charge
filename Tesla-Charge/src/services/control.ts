@@ -222,3 +222,68 @@ export async function unlockConnector(
 
   return { success: true };
 }
+
+/**
+ * Set AC charger power/current limit dynamically (Amps 6-32 A via OCPP SetChargingProfile)
+ */
+export async function setAcPowerLimit(
+  chargerId: string,
+  connectorId: 1 | 2 = 1,
+  limitAmps: number,
+  user?: ControlUserInfo | null
+): Promise<{ success: boolean; limitAmps?: number; error?: string }> {
+  const cleanId = (chargerId || '').trim().toLowerCase();
+  if (!cleanId) return { success: false, error: 'No station configured' };
+
+  const confirmation = await dispatchCommandWithConfirmation(
+    {
+      chargePointId: cleanId,
+      action: 'SetChargingProfile',
+      connectorId,
+      limitAmps: Math.round(limitAmps),
+      userId: user?.uid || 'driver_user',
+      userEmail: user?.email || 'driver@example.com',
+    },
+    1,
+    10000
+  );
+
+  if (!confirmation.success) {
+    return { success: false, error: confirmation.error || 'Failed to apply power limit.' };
+  }
+
+  return { success: true, limitAmps: Math.round(limitAmps) };
+}
+
+/**
+ * Set DC charger power limit per gun (kW -> Watts via persistent TxDefaultProfile + live TxProfile)
+ */
+export async function setDcPowerLimit(
+  chargerId: string,
+  connectorId: 1 | 2 = 1,
+  limitKw: number,
+  user?: ControlUserInfo | null
+): Promise<{ success: boolean; limitKw?: number; error?: string }> {
+  const cleanId = (chargerId || '').trim().toLowerCase();
+  if (!cleanId) return { success: false, error: 'No station configured' };
+
+  const confirmation = await dispatchCommandWithConfirmation(
+    {
+      chargePointId: cleanId,
+      action: 'SetChargingProfile',
+      connectorId,
+      unit: 'W',
+      limitKw,
+      userId: user?.uid || 'driver_user',
+      userEmail: user?.email || 'driver@example.com',
+    },
+    1,
+    10000
+  );
+
+  if (!confirmation.success) {
+    return { success: false, error: confirmation.error || 'Failed to apply DC power limit.' };
+  }
+
+  return { success: true, limitKw };
+}

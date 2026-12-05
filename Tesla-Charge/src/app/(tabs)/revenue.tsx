@@ -15,7 +15,14 @@ import {
   getLocalTransactions,
 } from '@/services/storage';
 import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
-import { UI, useHeaderTopPadding } from '@/constants/theme';
+import {
+  UI,
+  GLASS_CARD,
+  GLASS_PILL,
+  GLASS_SEGMENT_BAR,
+  GLASS_SEGMENT_ACTIVE,
+  useHeaderTopPadding,
+} from '@/constants/theme';
 
 type TimeFilter = 'today' | 'week' | 'month' | 'year' | 'all';
 
@@ -426,17 +433,18 @@ export default function RevenueScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: 'transparent',
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: Platform.OS === 'ios' ? 54 : 32,
     paddingBottom: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.56)',
     borderBottomWidth: UI.hairline,
-    borderBottomColor: UI.border,
+    borderBottomColor: UI.glassBorder,
   },
   topTitle: {
     fontSize: 22,
@@ -445,10 +453,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   pill: {
-    backgroundColor: UI.surface,
+    ...GLASS_PILL,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: UI.pill,
   },
   pillText: {
     fontSize: 13,
@@ -457,23 +464,20 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingBottom: 48,
+    paddingBottom: 108,
     gap: 16,
   },
   segmentedBar: {
-    flexDirection: 'row',
-    backgroundColor: UI.surface,
-    borderRadius: 10,
-    padding: 3,
+    ...GLASS_SEGMENT_BAR,
   },
   segmentBtn: {
     flex: 1,
     paddingVertical: 7,
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 10,
   },
   segmentBtnActive: {
-    backgroundColor: UI.bg,
+    ...GLASS_SEGMENT_ACTIVE,
   },
   segmentText: {
     fontSize: 13,
@@ -485,11 +489,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   monthNav: {
+    ...GLASS_CARD,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: UI.surface,
-    borderRadius: 10,
+    borderRadius: 14,
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
@@ -497,7 +501,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: UI.bg,
+    backgroundColor: UI.surfaceStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -540,10 +544,9 @@ const styles = StyleSheet.create({
     color: UI.subtext,
   },
   splitStrip: {
+    ...GLASS_CARD,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: UI.surface,
-    borderRadius: UI.radius,
     paddingVertical: 12,
     paddingHorizontal: 12,
   },
@@ -569,8 +572,8 @@ const styles = StyleSheet.create({
     backgroundColor: UI.border,
   },
   feedList: {
-    borderTopWidth: UI.hairline,
-    borderTopColor: UI.border,
+    ...GLASS_CARD,
+    paddingHorizontal: 14,
   },
   feedRow: {
     flexDirection: 'row',

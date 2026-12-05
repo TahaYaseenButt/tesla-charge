@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Platform,
   useWindowDimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
@@ -15,6 +16,7 @@ import { usePathname } from 'expo-router';
 import { useAuth } from '@/config/auth';
 import { useChargerLive } from '@/hooks/useChargerLive';
 import { UI } from '@/constants/theme';
+import { GlassSurface } from '@/components/ui/GlassSurface';
 
 import HomeScreen from '@/app/(tabs)/index';
 import ControlScreen from '@/app/(tabs)/control';
@@ -197,51 +199,53 @@ export default function AppTabs() {
         ))}
       </ScrollView>
 
-      {/* Clean Minimalist Bottom Bar */}
+      {/* Floating Apple Liquid Glass Dock */}
       <View
+        pointerEvents="box-none"
         style={[
-          styles.bottomTabBar,
+          styles.dockOuter,
           {
-            paddingBottom: Math.max(bottomPad, 10),
-            height: 54 + Math.max(bottomPad, 10),
+            bottom: Math.max(insets.bottom, 10),
           },
         ]}
       >
-        {visibleTabs.map((tab, idx) => {
-          const isActive = idx === activeIndex;
-          const tintColor = isActive ? UI.text : UI.subtext;
+        <GlassSurface intensity="strong" interactive style={styles.bottomTabBar}>
+          {visibleTabs.map((tab, idx) => {
+            const isActive = idx === activeIndex;
+            const tintColor = isActive ? UI.blue : UI.subtext;
 
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              onPress={() => handleTabPress(idx)}
-              activeOpacity={0.6}
-              style={styles.tabBtn}
-            >
-              <SymbolView
-                name={{
-                  ios: (isActive ? tab.sf : tab.sfOutline) as any,
-                  android: tab.md as any,
-                }}
-                tintColor={tintColor}
-                size={22}
-                fallback={
-                  <Text style={{ fontSize: 18, color: tintColor, fontWeight: isActive ? '700' : '400' }}>
-                    {tab.glyph}
-                  </Text>
-                }
-              />
-              <Text
-                style={[
-                  styles.tabLabel,
-                  { color: tintColor, fontWeight: isActive ? '700' : '500' },
-                ]}
+            return (
+              <TouchableOpacity
+                key={tab.key}
+                onPress={() => handleTabPress(idx)}
+                activeOpacity={0.7}
+                style={[styles.tabBtn, isActive && styles.tabBtnActive]}
               >
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+                <SymbolView
+                  name={{
+                    ios: (isActive ? tab.sf : tab.sfOutline) as any,
+                    android: tab.md as any,
+                  }}
+                  tintColor={tintColor}
+                  size={20}
+                  fallback={
+                    <Text style={{ fontSize: 17, color: tintColor, fontWeight: isActive ? '700' : '500' }}>
+                      {tab.glyph}
+                    </Text>
+                  }
+                />
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    { color: tintColor, fontWeight: isActive ? '700' : '500' },
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </GlassSurface>
       </View>
     </View>
   );
@@ -259,20 +263,44 @@ const styles = StyleSheet.create({
     flex: 1,
     height: '100%',
   },
+  dockOuter: {
+    position: 'absolute',
+    left: 18,
+    right: 18,
+    alignItems: 'center',
+  },
   bottomTabBar: {
+    width: '100%',
+    maxWidth: 440,
+    height: 60,
+    borderRadius: 30,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: UI.bg,
-    borderTopWidth: UI.hairline,
-    borderTopColor: UI.border,
-    paddingTop: 6,
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(255, 255, 255, 0.86)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.96)',
+    ...(Platform.OS === 'ios'
+      ? {
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.1,
+          shadowRadius: 24,
+        }
+      : {}),
   },
   tabBtn: {
     flex: 1,
+    height: '100%',
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 2,
+  },
+  tabBtnActive: {
+    backgroundColor: 'rgba(0, 122, 255, 0.10)',
   },
   tabLabel: {
     fontSize: 10,

@@ -16,12 +16,21 @@ import {
   startChargingSession,
   stopChargingSession,
   unlockConnector,
+  setAcPowerLimit,
+  setDcPowerLimit,
   LimitMode,
   ChargingLimit,
 } from '@/services/control';
 import { apiRequest } from '@/config/api';
 import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
-import { UI, useHeaderTopPadding } from '@/constants/theme';
+import {
+  UI,
+  GLASS_CARD,
+  GLASS_PILL,
+  GLASS_SEGMENT_BAR,
+  GLASS_SEGMENT_ACTIVE,
+  useHeaderTopPadding,
+} from '@/constants/theme';
 
 const STATUS_DOTS: Record<string, { color: string; label: string }> = {
   Charging: { color: UI.green, label: 'Charging' },
@@ -41,12 +50,39 @@ const PRESETS: Record<LimitMode, number[]> = {
   price: [500, 1000, 2000, 3500],
 };
 
+const AC_SINGLE_PHASE_PRESETS = [
+  { kwLabel: '1.4 kW', amps: 6 },
+  { kwLabel: '2 kW', amps: 9 },
+  { kwLabel: '4 kW', amps: 17 },
+  { kwLabel: '6 kW', amps: 26 },
+  { kwLabel: '7 kW', amps: 32 },
+];
+
+const AC_THREE_PHASE_PRESETS = [
+  { kwLabel: '4 kW', amps: 6 },
+  { kwLabel: '7 kW', amps: 10 },
+  { kwLabel: '11 kW', amps: 16 },
+  { kwLabel: '17 kW', amps: 24 },
+  { kwLabel: '21 kW', amps: 32 },
+];
+
+const DC_30KW_PRESETS = [10, 15, 20, 25, 30];
+const DC_60KW_PRESETS = [15, 30, 45, 60];
+const DC_240KW_PRESETS = [30, 60, 120, 180, 240];
+
 export default function ControlScreen() {
   const headerTop = useHeaderTopPadding();
   const { chargerId, chargerModel, tariffRate, user } = useAuth();
   const currency = 'PKR';
   const CHARGER_ID = (chargerId || '').trim().toLowerCase();
-  const is30kW = chargerModel?.toLowerCase().includes('30');
+  const is21kW =
+    chargerModel?.toLowerCase().includes('21') ||
+    chargerModel?.toLowerCase().includes('ac');
+  const is30kWOnly = !is21kW && chargerModel?.toLowerCase().includes('30');
+  const is240kW = !is21kW && (chargerModel?.toLowerCase().includes('240') || chargerModel?.toLowerCase().includes('220'));
+  const is30kW =
+    chargerModel?.toLowerCase().includes('30') ||
+    is21kW;
 
   const {
     connector1,
@@ -54,6 +90,8 @@ export default function ControlScreen() {
     isGunAConnected,
     isGunBConnected,
     tariffRate: liveStationTariffRate,
+    hardwareModel,
+    powerLimits,
   } = useChargerLive(CHARGER_ID);
 
   const [selectedGun, setSelectedGun] = useState<1 | 2>(() => {
@@ -80,7 +118,22 @@ export default function ControlScreen() {
   const [isCustom, setIsCustom] = useState<boolean>(false);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [unlockLoading, setUnlockLoading] = useState<boolean>(false);
+  const [powerLoading, setPowerLoading] = useState<boolean>(false);
+  const [selectedAcAmps, setSelectedAcAmps] = useState<number>(32);
+  const [selectedDcKwByGun, setSelectedDcKwByGun] = useState<Record<number, number>>({});
+  const [isCustomDcPower, setIsCustomDcPower] = useState<boolean>(false);
+  const [customDcKwInput, setCustomDcKwInput] = useState<string>('');
   const [liveAccumulated, setLiveAccumulated] = useState<number>(0);
+
+  useEffect(() => {
+    const gLimit = powerLimits?.[String(activeGunId)];
+    if (!gLimit) return;
+    if (is21kW && gLimit.limitAmps) {
+      setSelectedAcAmps(Number(gLimit.limitAmps));
+    } else if (!is21kW && gLimit.limitKw) {
+      setSelectedDcKwByGun((prev) => ({ ...prev, [activeGunId]: Number(gLimit.limitKw) }));
+    }
+  }, [powerLimits, activeGunId, is21kW]);
 
   const handleSelectPreset = (val: number) => {
     setIsCustom(false);
@@ -97,6 +150,57 @@ export default function ControlScreen() {
   };
 
   const tel = currentConnector.telemetry || {};
+  const isAcSinglePhase =
+    is21kW &&
+    String(hardwareModel || '').toLowerCase().includes('single') &&
+    Number(tel.voltageL2 || 0) < 50 &&
+    Number(tel.voltageL3 || 0) < 50;
+  const acPowerPresets = isAcSinglePhase ? AC_SINGLE_PHASE_PRESETS : AC_THREE_PHASE_PRESETS;
+
+  const handleSelectAcPower = async (kwLabel: string, amps: number) => {
+    setSelectedAcAmps(amps);
+    setPowerLoading(true);
+    const res = await setAcPowerLimit(CHARGER_ID, activeGunId, amps, user);
+    setPowerLoading(false);
+    if (res.success) {
+      if (Platform.OS !== 'web') {
+        Alert.alert('Power Limit Saved', `Set to ${kwLabel} (${amps} A) for all sessions.`);
+      }
+    } else {
+      Alert.alert('Power Limit Failed', res.error || 'Charger rejected power limit.');
+    }
+  };
+
+  const dcPowerPresets = is30kWOnly ? DC_30KW_PRESETS : is240kW ? DC_240KW_PRESETS : DC_60KW_PRESETS;
+  const defaultDcKw = dcPowerPresets[dcPowerPresets.length - 1];
+  const activeDcKw = selectedDcKwByGun[activeGunId] ?? defaultDcKw;
+
+  const handleSelectDcPower = async (kw: number, fromCustom = false) => {
+    if (!fromCustom) setIsCustomDcPower(false);
+    setSelectedDcKwByGun((prev) => ({ ...prev, [activeGunId]: kw }));
+    setPowerLoading(true);
+    const res = await setDcPowerLimit(CHARGER_ID, activeGunId, kw, user);
+    setPowerLoading(false);
+    if (res.success) {
+      if (fromCustom) setIsCustomDcPower(false);
+      if (Platform.OS !== 'web') {
+        const gunLabel = is30kW ? '' : ` (Gun ${activeGunId === 1 ? 'A' : 'B'})`;
+        Alert.alert('Power Limit Saved', `Set to ${kw} kW${gunLabel} for all sessions.`);
+      }
+    } else {
+      Alert.alert('Power Limit Failed', res.error || 'Charger rejected power limit.');
+    }
+  };
+
+  const handleApplyCustomDcPower = async () => {
+    const val = Number(customDcKwInput);
+    if (!Number.isFinite(val) || val < 5 || val > defaultDcKw) {
+      Alert.alert('Invalid Power', `Enter a value between 5 and ${defaultDcKw} kW.`);
+      return;
+    }
+    await handleSelectDcPower(Math.round(val), true);
+  };
+
   const livePower = Number(tel.powerKw || 0);
   const liveVoltage = tel.voltage
     ? Math.round(Number(tel.voltage))
@@ -390,6 +494,112 @@ export default function ControlScreen() {
 
           <View style={styles.divider} />
 
+          {/* Dynamic Per-Gun Power Control (AC 1-Phase/3-Phase & DC 30/60/240 kW) */}
+          <View style={styles.acPowerCard}>
+            <View style={styles.acPowerHeader}>
+              <Text style={styles.acPowerTitle}>Set Power</Text>
+              <View style={styles.acPhasePill}>
+                <Text style={styles.acPhasePillText}>
+                  {is21kW
+                    ? isAcSinglePhase
+                      ? '1-Phase'
+                      : '3-Phase'
+                    : is30kW
+                    ? 'DC'
+                    : `Gun ${activeGunId === 1 ? 'A' : 'B'}`}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.chipsRow}>
+              {is21kW
+                ? acPowerPresets.map((preset) => {
+                    const isSelected = selectedAcAmps === preset.amps;
+                    return (
+                      <TouchableOpacity
+                        key={`${isAcSinglePhase ? '1p' : '3p'}-${preset.amps}`}
+                        style={[styles.chip, isSelected && styles.chipActive, powerLoading && { opacity: 0.6 }]}
+                        onPress={() => handleSelectAcPower(preset.kwLabel, preset.amps)}
+                        disabled={powerLoading}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                          {preset.kwLabel}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })
+                : (
+                  <>
+                    {dcPowerPresets.map((kw) => {
+                      const isSelected = !isCustomDcPower && activeDcKw === kw;
+                      return (
+                        <TouchableOpacity
+                          key={`dc-${activeGunId}-${kw}`}
+                          style={[styles.chip, isSelected && styles.chipActive, powerLoading && { opacity: 0.6 }]}
+                          onPress={() => handleSelectDcPower(kw)}
+                          disabled={powerLoading}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                            {kw} kW
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    <TouchableOpacity
+                      style={[
+                        styles.chip,
+                        (isCustomDcPower || !dcPowerPresets.includes(activeDcKw)) && styles.chipActive,
+                        powerLoading && { opacity: 0.6 },
+                      ]}
+                      onPress={() => {
+                        setIsCustomDcPower((prev) => !prev);
+                        setCustomDcKwInput(String(activeDcKw));
+                      }}
+                      disabled={powerLoading}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          (isCustomDcPower || !dcPowerPresets.includes(activeDcKw)) && styles.chipTextActive,
+                        ]}
+                      >
+                        {!dcPowerPresets.includes(activeDcKw) ? `${activeDcKw} kW` : 'Custom'}
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+            </View>
+            {!is21kW && isCustomDcPower && (
+              <View style={styles.customPowerRow}>
+                <TextInput
+                  style={styles.customPowerInput}
+                  keyboardType="numeric"
+                  placeholder={`5–${defaultDcKw} kW`}
+                  placeholderTextColor={UI.muted}
+                  value={customDcKwInput}
+                  onChangeText={setCustomDcKwInput}
+                  autoFocus
+                />
+                <TouchableOpacity
+                  style={[styles.customPowerBtn, powerLoading && { opacity: 0.6 }]}
+                  onPress={handleApplyCustomDcPower}
+                  disabled={powerLoading}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.customPowerBtnText}>Set</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {powerLoading && (
+              <View style={styles.acPowerLoadingRow}>
+                <ActivityIndicator size="small" color={UI.text} />
+                <Text style={styles.acPowerHint}>Applying limit...</Text>
+              </View>
+            )}
+          </View>
+
           {/* Action Controls */}
           {!isCharging ? (
             <View style={styles.controlsGroup}>
@@ -531,17 +741,18 @@ export default function ControlScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: 'transparent',
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: Platform.OS === 'ios' ? 54 : 32,
     paddingBottom: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.56)',
     borderBottomWidth: UI.hairline,
-    borderBottomColor: UI.border,
+    borderBottomColor: UI.glassBorder,
   },
   topTitle: {
     fontSize: 22,
@@ -550,10 +761,9 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   pill: {
-    backgroundColor: UI.surface,
+    ...GLASS_PILL,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: UI.pill,
   },
   pillText: {
     fontSize: 13,
@@ -562,14 +772,11 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingBottom: 40,
+    paddingBottom: 108,
     gap: 18,
   },
   segmentedBar: {
-    flexDirection: 'row',
-    backgroundColor: UI.surface,
-    borderRadius: 10,
-    padding: 3,
+    ...GLASS_SEGMENT_BAR,
   },
   segmentBtn: {
     flex: 1,
@@ -577,11 +784,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 10,
     gap: 6,
   },
   segmentBtnActive: {
-    backgroundColor: UI.bg,
+    ...GLASS_SEGMENT_ACTIVE,
   },
   segmentText: {
     fontSize: 13,
@@ -598,18 +805,20 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   heroSection: {
+    ...GLASS_CARD,
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 6,
+    paddingVertical: 18,
+    paddingHorizontal: 14,
+    borderRadius: 22,
   },
   statusPill: {
+    ...GLASS_PILL,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: UI.surface,
     paddingHorizontal: 12,
     paddingVertical: 5,
-    borderRadius: UI.pill,
   },
   statusPillText: {
     fontSize: 13,
@@ -713,13 +922,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
+    ...GLASS_PILL,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: UI.pill,
-    backgroundColor: UI.surface,
   },
   chipActive: {
-    backgroundColor: UI.text,
+    backgroundColor: UI.blue,
+    borderColor: UI.blue,
   },
   chipText: {
     fontSize: 13,
@@ -727,28 +936,28 @@ const styles = StyleSheet.create({
     color: UI.text,
   },
   chipTextActive: {
-    color: UI.bg,
+    color: '#FFFFFF',
   },
   customInput: {
-    backgroundColor: UI.surface,
-    borderRadius: 10,
+    ...GLASS_CARD,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    height: 44,
+    height: 46,
     fontSize: 15,
     fontWeight: '600',
     color: UI.text,
   },
   primaryBtn: {
     backgroundColor: UI.blue,
-    height: 46,
-    borderRadius: 10,
+    height: 48,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stopBtn: {
     backgroundColor: UI.red,
-    height: 46,
-    borderRadius: 10,
+    height: 48,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -758,15 +967,81 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   secondaryBtn: {
-    backgroundColor: UI.surface,
-    height: 46,
-    borderRadius: 10,
+    ...GLASS_CARD,
+    height: 48,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryBtnText: {
     color: UI.text,
     fontSize: 15,
+    fontWeight: '600',
+  },
+  acPowerCard: {
+    ...GLASS_CARD,
+    padding: 14,
+    gap: 10,
+  },
+  acPowerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  acPowerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: UI.text,
+  },
+  acPhasePill: {
+    backgroundColor: UI.surface,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: UI.pill,
+  },
+  acPhasePillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: UI.subtext,
+  },
+  acPowerLoadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  acPowerHint: {
+    fontSize: 12,
+    color: UI.subtext,
+    fontWeight: '500',
+  },
+  customPowerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  customPowerInput: {
+    flex: 1,
+    backgroundColor: UI.surfaceStrong,
+    borderWidth: 1,
+    borderColor: UI.glassBorder,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 42,
+    fontSize: 15,
+    fontWeight: '600',
+    color: UI.text,
+  },
+  customPowerBtn: {
+    backgroundColor: UI.blue,
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  customPowerBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '600',
   },
 });

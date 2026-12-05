@@ -23,13 +23,18 @@ import { DashboardSkeleton } from '@/components/skeleton';
 import { useSimulator } from '@/config/simulator';
 import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
 import { AnimatedMetricValue } from '@/components/motion/MotionGraphics';
-import { UI, useHeaderTopPadding } from '@/constants/theme';
+import { UI, GLASS_CARD, GLASS_PILL, BottomTabInset, useHeaderTopPadding } from '@/constants/theme';
 
 const STATE_IMAGES = {
   idle: require('@/assets/images/states/state_idle.png'),
   left: require('@/assets/images/states/state_left.png'),
   right: require('@/assets/images/states/state_right.png'),
   both: require('@/assets/images/states/state_both.png'),
+};
+
+const STATE_IMAGES_21KW = {
+  idle: require('@/assets/images/states/state_21kw_idle.png'),
+  connected: require('@/assets/images/states/state_21kw_connected.png'),
 };
 
 const STATE_IMAGES_30KW = {
@@ -270,16 +275,25 @@ export default function HomeScreen() {
     };
   }, [CHARGER_ID, isAuthenticated, user?.uid, resolveIdentification, refreshTrigger]);
 
+  const is21kW =
+    chargerModel?.toLowerCase().includes('21') ||
+    chargerModel?.toLowerCase().includes('ac') ||
+    chargerData?.model?.toLowerCase().includes('21') ||
+    chargerData?.model?.toLowerCase().includes('ac');
+
   const is30kW =
-    chargerModel?.toLowerCase().includes('30') ||
-    chargerData?.model?.toLowerCase().includes('30');
+    !is21kW &&
+    (chargerModel?.toLowerCase().includes('30') ||
+      chargerData?.model?.toLowerCase().includes('30'));
+
+  const isSingleGun = is21kW || is30kW;
 
   const CONNECTED_STATUS_LIST = ['Charging', 'Preparing', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'];
   const rawStatus1 = isSimulating ? simGunA.status : connector1Data?.status || 'Available';
   const rawStatus2 = isSimulating ? simGunB.status : connector2Data?.status || 'Available';
 
   const isGunAPlugged = CONNECTED_STATUS_LIST.includes(rawStatus1);
-  const isGunBPlugged = !is30kW && CONNECTED_STATUS_LIST.includes(rawStatus2);
+  const isGunBPlugged = !isSingleGun && CONNECTED_STATUS_LIST.includes(rawStatus2);
 
   const offlineSinceRef = useRef<number | null>(null);
   const isChargerExplicitlyOffline =
@@ -315,23 +329,32 @@ export default function HomeScreen() {
       (isWebSocketConnected === true || isChargerStatusAlive() || Boolean(chargerData?.isOnline)));
 
   const status1 = isOnline ? rawStatus1 : 'Unavailable';
-  const status2 = isOnline && !is30kW ? rawStatus2 : 'Unavailable';
+  const status2 = isOnline && !isSingleGun ? rawStatus2 : 'Unavailable';
 
   const isGunAConnected = isOnline && isGunAPlugged;
   const isGunBConnected = isOnline && isGunBPlugged;
-  const bothConnected = isOnline && !is30kW && isGunAConnected && isGunBConnected;
+  const bothConnected = isOnline && !isSingleGun && isGunAConnected && isGunBConnected;
 
   const is240kW =
-    chargerModel?.toLowerCase().includes('240') ||
-    chargerModel?.toLowerCase().includes('220') ||
-    chargerModel === 'DC_EVSE' ||
-    chargerData?.model?.toLowerCase().includes('240') ||
-    chargerData?.model?.toLowerCase().includes('220') ||
-    chargerData?.model === 'DC_EVSE';
+    !isSingleGun &&
+    (chargerModel?.toLowerCase().includes('240') ||
+      chargerModel?.toLowerCase().includes('220') ||
+      chargerModel === 'DC_EVSE' ||
+      chargerData?.model?.toLowerCase().includes('240') ||
+      chargerData?.model?.toLowerCase().includes('220') ||
+      chargerData?.model === 'DC_EVSE');
 
   let heroImageSource: any;
   if (!isOnline) {
-    heroImageSource = is30kW ? STATE_IMAGES_30KW.idle : is240kW ? STATE_IMAGES_240KW.idle : STATE_IMAGES.idle;
+    heroImageSource = is21kW
+      ? STATE_IMAGES_21KW.idle
+      : is30kW
+      ? STATE_IMAGES_30KW.idle
+      : is240kW
+      ? STATE_IMAGES_240KW.idle
+      : STATE_IMAGES.idle;
+  } else if (is21kW) {
+    heroImageSource = isGunAConnected ? STATE_IMAGES_21KW.connected : STATE_IMAGES_21KW.idle;
   } else if (is30kW) {
     heroImageSource = isGunAConnected ? STATE_IMAGES_30KW.connected : STATE_IMAGES_30KW.idle;
   } else {
@@ -342,7 +365,9 @@ export default function HomeScreen() {
     const imgSet = is240kW ? STATE_IMAGES_240KW : STATE_IMAGES;
     heroImageSource = imgSet[carState];
   }
-  const safeHeroImage = heroImageSource || (is30kW ? STATE_IMAGES_30KW.idle : STATE_IMAGES.idle);
+  const safeHeroImage =
+    heroImageSource ||
+    (is21kW ? STATE_IMAGES_21KW.idle : is30kW ? STATE_IMAGES_30KW.idle : STATE_IMAGES.idle);
 
   const baseThemeA = getStatusConfig(status1);
   const baseThemeB = getStatusConfig(status2);
@@ -394,9 +419,9 @@ export default function HomeScreen() {
   const energyA = isOnline ? (isSimulating ? simGunA.energyKwh.toFixed(2) : sessionEnergyA.toFixed(2)) : '0.00';
 
   const tel2 = isOnline ? connector2Data?.telemetry : null;
-  const powerB = isOnline && !is30kW ? (isSimulating ? simGunB.powerKw : Number(tel2?.powerKw || 0)) : 0;
+  const powerB = isOnline && !isSingleGun ? (isSimulating ? simGunB.powerKw : Number(tel2?.powerKw || 0)) : 0;
   const voltageB =
-    isOnline && !is30kW
+    isOnline && !isSingleGun
       ? isSimulating
         ? simGunB.voltage
         : tel2?.voltage
@@ -405,7 +430,7 @@ export default function HomeScreen() {
         ? Math.round(Number(tel2.voltageL1))
         : 0
       : 0;
-  const currentB = isOnline && !is30kW ? (isSimulating ? simGunB.current : Number(tel2?.currentL1 || 0)) : 0;
+  const currentB = isOnline && !isSingleGun ? (isSimulating ? simGunB.current : Number(tel2?.currentL1 || 0)) : 0;
 
   const txB =
     status2 === 'Charging'
@@ -431,7 +456,7 @@ export default function HomeScreen() {
   const sessionEnergyB = isSimulating ? simGunB.energyKwh : baseEnergyB + liveAccumulatedB;
   const energyB = isOnline ? (isSimulating ? simGunB.energyKwh.toFixed(2) : sessionEnergyB.toFixed(2)) : '0.00';
 
-  const totalPower = is30kW ? Number(powerA).toFixed(1) : (powerA + powerB).toFixed(1);
+  const totalPower = isSingleGun ? Number(powerA).toFixed(1) : (powerA + powerB).toFixed(1);
 
   const rateA =
     Number(txA?.tariffRate) > 0
@@ -461,7 +486,7 @@ export default function HomeScreen() {
 
   const totalCost = isSimulating
     ? Math.round(simGunA.cost + simGunB.cost).toLocaleString()
-    : Math.round(Number(costA) + (is30kW ? 0 : Number(costB))).toLocaleString();
+    : Math.round(Number(costA) + (isSingleGun ? 0 : Number(costB))).toLocaleString();
 
   const lastSessionKwh =
     Number(lastCompletedTx?.energyDeliveredKwh) ||
@@ -482,7 +507,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     const isChargingA = isOnline && isGunAConnected && status1 === 'Charging' && powerA > 0;
-    const isChargingB = isOnline && !is30kW && isGunBConnected && status2 === 'Charging' && powerB > 0;
+    const isChargingB = isOnline && !isSingleGun && isGunBConnected && status2 === 'Charging' && powerB > 0;
 
     if (!isChargingA && !isChargingB) {
       setLiveAccumulatedA(0);
@@ -496,7 +521,7 @@ export default function HomeScreen() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isOnline, isGunAConnected, isGunBConnected, status1, status2, powerA, powerB, is30kW]);
+  }, [isOnline, isGunAConnected, isGunBConnected, status1, status2, powerA, powerB, isSingleGun]);
 
   useEffect(() => {
     setLiveAccumulatedA(0);
@@ -585,7 +610,7 @@ export default function HomeScreen() {
     (isGunAConnected || Number(powerA) > 0 || status1 === 'Charging' || status1 === 'Preparing' || Boolean(txA));
   const isCarBAttached =
     isOnline &&
-    !is30kW &&
+    !isSingleGun &&
     (isGunBConnected || Number(powerB) > 0 || status2 === 'Charging' || status2 === 'Preparing' || Boolean(txB));
 
   const bothCarsAttached = isOnline && isCarAAttached && isCarBAttached;
@@ -595,10 +620,10 @@ export default function HomeScreen() {
   const hasSocA = typeof activeSocA === 'number' && activeSocA > 0;
   const hasSocB = typeof activeSocB === 'number' && activeSocB > 0;
 
-  if (authLoading) return <DashboardSkeleton isSingleGun={is30kW} />;
+  if (authLoading) return <DashboardSkeleton isSingleGun={isSingleGun} />;
   if (!isAuthenticated) return <Redirect href="/login" />;
   if (!isConfigured || !CHARGER_ID) return <Redirect href="/setup" />;
-  if (isIdentifying) return <DashboardSkeleton isSingleGun={is30kW} />;
+  if (isIdentifying) return <DashboardSkeleton isSingleGun={isSingleGun} />;
 
   const renderSingleGunPanel = (
     gunTitle: string,
@@ -675,7 +700,7 @@ export default function HomeScreen() {
     </View>
   );
 
-  const ratedPowerLabel = is30kW ? '30 kW' : is240kW ? '240 kW' : '60 kW';
+  const ratedPowerLabel = is21kW ? '21 kW AC' : is30kW ? '30 kW' : is240kW ? '240 kW' : '60 kW';
   const liveHeadlineStatus = !isOnline
     ? { color: UI.red, label: 'Offline' }
     : bothCarsAttached || onlyCarAAttached || onlyCarBAttached
@@ -754,7 +779,7 @@ export default function HomeScreen() {
                     </View>
                     <Text style={[styles.gunCardSub, { color: UI.muted }]}>Offline</Text>
                   </View>
-                  {!is30kW && (
+                  {!isSingleGun && (
                     <View style={styles.gunCard}>
                       <View style={styles.gunCardTop}>
                         <View style={[styles.dot, { backgroundColor: UI.muted }]} />
@@ -914,7 +939,7 @@ export default function HomeScreen() {
                     </Text>
                   </TouchableOpacity>
 
-                  {!is30kW && (
+                  {!isSingleGun && (
                     <TouchableOpacity
                       style={styles.gunCard}
                       onPress={() => router.push('/(tabs)/control')}
@@ -980,17 +1005,18 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: 'transparent',
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: Platform.OS === 'ios' ? 54 : 32,
     paddingBottom: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.56)',
     borderBottomWidth: UI.hairline,
-    borderBottomColor: UI.border,
+    borderBottomColor: UI.glassBorder,
   },
   brandRow: {
     flexDirection: 'row',
@@ -1011,17 +1037,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 14,
+    paddingBottom: BottomTabInset,
     gap: 12,
   },
   liveDotPill: {
+    ...GLASS_PILL,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: UI.surface,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: UI.pill,
   },
   liveDotText: {
     fontSize: 11,
@@ -1029,11 +1054,11 @@ const styles = StyleSheet.create({
     color: UI.text,
   },
   specsStrip: {
+    ...GLASS_CARD,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: UI.surface,
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 11,
     paddingHorizontal: 10,
   },
@@ -1061,14 +1086,22 @@ const styles = StyleSheet.create({
   heroChargerContainer: {
     width: '100%',
     flex: 1,
-    minHeight: 200,
+    minHeight: 190,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: UI.border,
-    borderRadius: 20,
+    borderColor: UI.glassBorder,
+    borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
+    ...(Platform.OS === 'ios'
+      ? {
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.055,
+          shadowRadius: 22,
+        }
+      : {}),
   },
   heroChargerImage: {
     width: '100%',
@@ -1086,9 +1119,9 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   gunCard: {
+    ...GLASS_CARD,
     flex: 1,
-    backgroundColor: UI.surface,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 13,
     gap: 4,
   },
@@ -1109,9 +1142,9 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   lastSessionCard: {
+    ...GLASS_CARD,
     width: '100%',
-    backgroundColor: UI.surface,
-    borderRadius: 14,
+    borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
     flexDirection: 'row',
@@ -1149,8 +1182,8 @@ const styles = StyleSheet.create({
   },
   quickPrimaryBtn: {
     flex: 2,
-    height: 44,
-    borderRadius: 12,
+    height: 46,
+    borderRadius: 14,
     backgroundColor: UI.blue,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1161,10 +1194,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   quickSecondaryBtn: {
+    ...GLASS_CARD,
     flex: 1,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: UI.surface,
+    height: 46,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1188,13 +1221,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   statusPill: {
+    ...GLASS_PILL,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: UI.surface,
     paddingHorizontal: 12,
     paddingVertical: 5,
-    borderRadius: UI.pill,
   },
   statusPillText: {
     fontSize: 13,
@@ -1281,12 +1313,11 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   metricsStrip: {
+    ...GLASS_CARD,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     width: '100%',
-    backgroundColor: UI.surface,
-    borderRadius: UI.radius,
     paddingVertical: 12,
     paddingHorizontal: 8,
   },
@@ -1335,13 +1366,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   statusPillSmall: {
+    ...GLASS_PILL,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: UI.surface,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: UI.pill,
   },
   statusPillSmallText: {
     fontSize: 12,
@@ -1374,9 +1404,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   dualStrip: {
+    ...GLASS_CARD,
     width: '100%',
-    backgroundColor: UI.surface,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingVertical: 8,
     paddingHorizontal: 6,
     alignItems: 'center',

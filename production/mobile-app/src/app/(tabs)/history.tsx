@@ -17,7 +17,14 @@ import {
 } from '@/services/storage';
 import { HistorySkeleton } from '@/components/skeleton';
 import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
-import { UI, useHeaderTopPadding } from '@/constants/theme';
+import {
+  UI,
+  GLASS_CARD,
+  GLASS_PILL,
+  GLASS_SEGMENT_BAR,
+  GLASS_SEGMENT_ACTIVE,
+  useHeaderTopPadding,
+} from '@/constants/theme';
 
 type FilterMode = 'all' | 'today' | 'day' | 'range' | 'month';
 
@@ -713,17 +720,18 @@ function energyToCost(kwh: number, rate: number): number {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: 'transparent',
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     paddingTop: Platform.OS === 'ios' ? 54 : 32,
     paddingBottom: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.56)',
     borderBottomWidth: UI.hairline,
-    borderBottomColor: UI.border,
+    borderBottomColor: UI.glassBorder,
   },
   topTitle: {
     fontSize: 22,
@@ -732,13 +740,13 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   pill: {
-    backgroundColor: UI.surface,
+    ...GLASS_PILL,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: UI.pill,
   },
   pillActive: {
-    backgroundColor: UI.text,
+    backgroundColor: UI.blue,
+    borderColor: UI.blue,
   },
   pillText: {
     fontSize: 13,
@@ -746,28 +754,25 @@ const styles = StyleSheet.create({
     color: UI.text,
   },
   pillTextActive: {
-    color: UI.bg,
+    color: '#FFFFFF',
   },
   content: {
     padding: 16,
-    paddingBottom: 48,
+    paddingBottom: 108,
     gap: 14,
   },
   segmentedBar: {
-    flexDirection: 'row',
-    backgroundColor: UI.surface,
-    borderRadius: 10,
-    padding: 3,
+    ...GLASS_SEGMENT_BAR,
   },
   segmentBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 7,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   segmentBtnActive: {
-    backgroundColor: UI.bg,
+    ...GLASS_SEGMENT_ACTIVE,
   },
   segmentText: {
     fontSize: 13,
@@ -779,8 +784,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   calendarBox: {
-    backgroundColor: UI.surface,
-    borderRadius: UI.radius,
+    ...GLASS_CARD,
     padding: 12,
   },
   calHeader: {
@@ -831,7 +835,7 @@ const styles = StyleSheet.create({
     borderRadius: 19,
   },
   dayCellSelected: {
-    backgroundColor: UI.text,
+    backgroundColor: UI.blue,
   },
   dayNum: {
     fontSize: 13,
@@ -839,7 +843,7 @@ const styles = StyleSheet.create({
     color: UI.text,
   },
   dayNumSelected: {
-    color: UI.bg,
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   calDot: {
@@ -850,10 +854,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   summaryStrip: {
+    ...GLASS_CARD,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: UI.surface,
-    borderRadius: UI.radius,
     paddingVertical: 12,
     paddingHorizontal: 8,
   },
@@ -882,8 +885,8 @@ const styles = StyleSheet.create({
     color: UI.muted,
   },
   feedList: {
-    borderTopWidth: UI.hairline,
-    borderTopColor: UI.border,
+    ...GLASS_CARD,
+    paddingHorizontal: 14,
   },
   txRow: {
     paddingVertical: 13,
@@ -945,8 +948,8 @@ const styles = StyleSheet.create({
   },
   detailBox: {
     marginTop: 10,
-    backgroundColor: UI.surface,
-    borderRadius: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.035)',
+    borderRadius: 12,
     padding: 12,
     gap: 6,
   },

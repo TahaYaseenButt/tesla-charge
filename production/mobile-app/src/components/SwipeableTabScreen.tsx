@@ -24,6 +24,7 @@ import {
 import * as Updates from 'expo-updates';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UI } from '@/constants/theme';
+import { AmbientGlassBackdrop } from '@/components/ui/GlassSurface';
 
 export type TabName = 'index' | 'control' | 'history' | 'revenue' | 'settings';
 
@@ -260,6 +261,7 @@ export function SwipeableTabScreen({
             },
           ]}
         >
+          <AmbientGlassBackdrop />
           {updateAvailable && (
             <TouchableOpacity
               style={[
@@ -290,7 +292,7 @@ export function SwipeableTabScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: UI.surface,
+    backgroundColor: UI.bg,
   },
   loaderContainer: {
     position: 'absolute',
@@ -305,6 +307,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    backgroundColor: UI.surfaceStrong,
+    borderWidth: 1,
+    borderColor: UI.glassBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: UI.pill,
   },
   arrowText: {
     fontSize: 16,

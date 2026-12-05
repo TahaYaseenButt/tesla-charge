@@ -8,13 +8,13 @@ import * as FirebaseAuth from "firebase/auth";
 setLogLevel("silent");
 
 export const firebaseConfig = {
-  apiKey: "AIzaSyBkc0CoqaW1Mg5hLl7kpXU3TAURebEWpcg",
-  authDomain: "fir-85543.firebaseapp.com",
-  databaseURL: "https://fir-85543-default-rtdb.firebaseio.com",
-  projectId: "fir-85543",
-  storageBucket: "fir-85543.firebasestorage.app",
-  messagingSenderId: "572566245138",
-  appId: "1:572566245138:web:4ba404d2c1ac8788582dcb",
+  apiKey: "AIzaSyARbSVZBpC4pb9odExegsdRVsUG9bE0jYo",
+  authDomain: "tesla-charge-4a6e7.firebaseapp.com",
+  databaseURL: "https://tesla-charge-4a6e7-default-rtdb.firebaseio.com",
+  projectId: "tesla-charge-4a6e7",
+  storageBucket: "tesla-charge-4a6e7.firebasestorage.app",
+  messagingSenderId: "797990386202",
+  appId: "1:797990386202:web:40e25a1ffe8145a5d6afa3",
 };
 
 // Use a dedicated app instance with forced long-polling so stale [DEFAULT] instance never takes over

@@ -69,11 +69,9 @@ export function SimulatorProvider({ children }: { children: React.ReactNode }) {
   const [scenario, setScenarioState] = useState<SimulatorScenario>('live');
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY).then((val) => {
-      if (val && val in DEFAULT_SCENARIOS) {
-        setScenarioState(val as SimulatorScenario);
-      }
-    });
+    // Always clear any previously persisted test simulator scenario so live OCPP data is shown
+    AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+    setScenarioState('live');
   }, []);
 
   const setScenario = (sc: SimulatorScenario) => {
