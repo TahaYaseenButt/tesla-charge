@@ -372,13 +372,31 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
     }
 
     if (action === "SetChargingProfile") {
-      const limitAmps = Number(body.limitAmps ?? params.limitAmps ?? body.limit ?? params.limit);
-      if (!Number.isFinite(limitAmps) || limitAmps < 6 || limitAmps > 80) {
-        return res.status(400).json({ success: false, error: "limitAmps must be between 6 and 80 A." });
-      }
-      const roundedAmps = Math.round(limitAmps);
+      const rawKw = body.limitKw ?? params.limitKw;
+      const rawWatts = body.limitWatts ?? params.limitWatts;
+      const rawAmps = body.limitAmps ?? params.limitAmps ?? body.limit ?? params.limit;
 
-      // 1. Always set persistent TxDefaultProfile so EVERY future session (online & offline) stays capped
+      const isWattsMode = rawKw !== undefined || rawWatts !== undefined || String(body.unit || params.unit || "").toUpperCase() === "W";
+      let rateUnit = "A";
+      let scheduleLimit = 0;
+
+      if (isWattsMode) {
+        const watts = rawWatts !== undefined ? Number(rawWatts) : Math.round(Number(rawKw) * 1000);
+        if (!Number.isFinite(watts) || watts < 5000 || watts > 360000) {
+          return res.status(400).json({ success: false, error: "DC power limit must be between 5 kW and 360 kW." });
+        }
+        rateUnit = "W";
+        scheduleLimit = Math.round(watts);
+      } else {
+        const amps = Number(rawAmps);
+        if (!Number.isFinite(amps) || amps < 6 || amps > 80) {
+          return res.status(400).json({ success: false, error: "limitAmps must be between 6 and 80 A." });
+        }
+        rateUnit = "A";
+        scheduleLimit = Math.round(amps);
+      }
+
+      // 1. Always set persistent TxDefaultProfile on this connector so EVERY future session (online & offline) stays capped
       const defaultProfilePayload = {
         connectorId: connId,
         csChargingProfiles: {
@@ -387,17 +405,18 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
           chargingProfilePurpose: "TxDefaultProfile",
           chargingProfileKind: "Relative",
           chargingSchedule: {
-            chargingRateUnit: "A",
-            chargingSchedulePeriod: [{ startPeriod: 0, limit: roundedAmps }],
+            chargingRateUnit: rateUnit,
+            chargingSchedulePeriod: [{ startPeriod: 0, limit: scheduleLimit }],
           },
         },
       };
       const result = await ocppServer.sendCall(exactId, "SetChargingProfile", defaultProfilePayload);
       if (result?.status === "Rejected") {
-        return res.status(400).json({ success: false, error: `Charger rejected ${roundedAmps} A limit.`, result });
+        const label = rateUnit === "W" ? `${Math.round(scheduleLimit / 1000)} kW` : `${scheduleLimit} A`;
+        return res.status(400).json({ success: false, error: `Charger rejected ${label} limit.`, result });
       }
 
-      // 2. If a session is currently active, also apply TxProfile immediately to the running transaction
+      // 2. If a session is currently active on this gun, also apply TxProfile immediately to the running transaction
       let activeTxId = null;
       const isRealOcppId = (v) => {
         const n = Number(v);
@@ -426,23 +445,35 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
               chargingProfilePurpose: "TxProfile",
               chargingProfileKind: "Relative",
               chargingSchedule: {
-                chargingRateUnit: "A",
-                chargingSchedulePeriod: [{ startPeriod: 0, limit: roundedAmps }],
+                chargingRateUnit: rateUnit,
+                chargingSchedulePeriod: [{ startPeriod: 0, limit: scheduleLimit }],
               },
             },
           })
           .catch(() => {});
       }
 
-      // Persist selected AC amp limit in RTDB so mobile app reflects it across reloads
+      // Persist selected per-gun power limit in RTDB so mobile app reflects it across reloads
       try {
-        await update(ref(rtdb, `live/${safeKey(safeId)}`), {
-          acPowerLimitAmps: roundedAmps,
-          acPowerLimitUpdatedAt: getKarachiIso(),
+        await update(ref(rtdb, `live/${safeKey(safeId)}/powerLimits/${connId}`), {
+          unit: rateUnit,
+          limit: scheduleLimit,
+          limitKw: rateUnit === "W" ? Number((scheduleLimit / 1000).toFixed(1)) : null,
+          limitAmps: rateUnit === "A" ? scheduleLimit : null,
+          updatedAt: getKarachiIso(),
         });
       } catch (_e) {}
 
-      return res.json({ success: true, result, response: result, limitAmps: roundedAmps, persistent: true });
+      return res.json({
+        success: true,
+        result,
+        response: result,
+        unit: rateUnit,
+        limit: scheduleLimit,
+        limitKw: rateUnit === "W" ? Math.round(scheduleLimit / 1000) : undefined,
+        limitAmps: rateUnit === "A" ? scheduleLimit : undefined,
+        persistent: true,
+      });
     }
 
     return res.status(400).json({ success: false, error: `Unsupported command action: ${action}` });
