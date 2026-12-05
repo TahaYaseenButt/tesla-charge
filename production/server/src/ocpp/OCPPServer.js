@@ -189,6 +189,30 @@ export class OCPPServer {
     this.connections.set(chargePointId, connEntry);
     saveChargerHeartbeat(chargePointId).catch(() => {});
 
+    // Auto-discover any offline-started charging session right after reconnect
+    if (chargePointId !== "dc_evse" && !chargePointId.includes("om")) {
+      setTimeout(async () => {
+        if (this.connections.get(chargePointId)?.ws !== ws || ws.readyState !== 1) return;
+        try {
+          await this.triggerMessage(chargePointId, "StatusNotification", 1).catch(() => {});
+          await this.triggerMessage(chargePointId, "StatusNotification", 2).catch(() => {});
+          setTimeout(async () => {
+            if (this.connections.get(chargePointId)?.ws !== ws || ws.readyState !== 1) return;
+            try {
+              const live = await getChargerLiveState(chargePointId);
+              const connectors = Array.isArray(live?.connectors) ? live.connectors : [];
+              for (const c of connectors) {
+                const cid = Number(c?.connectorId);
+                if (cid >= 1 && c.status === "Charging") {
+                  this.triggerMessage(chargePointId, "MeterValues", cid).catch(() => {});
+                }
+              }
+            } catch (_e) {}
+          }, 2000);
+        } catch (_e) {}
+      }, 4000);
+    }
+
     // If this is the auxiliary O&M channel ([dc_evse]), immediately send type 17 handshake & run discovery sweep
     if (chargePointId === "dc_evse" || chargePointId.includes("om")) {
       setTimeout(() => {
