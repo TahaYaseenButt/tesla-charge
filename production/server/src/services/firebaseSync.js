@@ -1064,7 +1064,28 @@ export async function getChargerLiveState(chargePointId) {
     const live = liveSnap.exists() ? liveSnap.val() : {};
 
     const activeTxMap = live.activeTx || {};
-    const activeTransaction = Object.values(activeTxMap)[0] || null;
+    const chargerTariff = Number(chargerInfo.tariffRate || live.tariffRate || 125);
+    const nowMs = Date.now();
+
+    // Smooth real-time interpolation between meter ticks so reloading never jumps backwards
+    const enrichActiveTx = (tx, connStatus, tel) => {
+      if (!tx || typeof tx !== "object") return null;
+      const pKw = Number(tel?.powerKw ?? tx.currentPowerKw ?? 0);
+      const isLiveCharging = (connStatus === "Charging" || tx.status === "Charging") && pKw > 0.2;
+      const baseKwh = Number(tx.energyDeliveredKwh || 0);
+      const rate = Number(tx.tariffRate || chargerTariff || 125);
+      const lastTs = tx.lastTelemetryAt || tel?.updatedAt || tx.updatedAt;
+      const elapsedSec = lastTs ? Math.max(0, Math.min(30, (nowMs - new Date(lastTs).getTime()) / 1000)) : 0;
+      const liveKwh = isLiveCharging ? Number((baseKwh + (pKw * elapsedSec) / 3600).toFixed(3)) : baseKwh;
+      const liveCost = Number((liveKwh * rate).toFixed(2));
+      return {
+        ...tx,
+        tariffRate: rate,
+        energyDeliveredKwh: liveKwh,
+        energyDeliveredWh: Math.round(liveKwh * 1000),
+        cost: liveCost,
+      };
+    };
 
     // Normalize connectors (RTDB returns integer-keyed objects as arrays without connectorId)
     const rawConnectors = live.connectors || {};
@@ -1073,25 +1094,30 @@ export async function getChargerLiveState(chargePointId) {
       rawConnectors.forEach((conn, idx) => {
         if (!conn || typeof conn !== "object") return;
         const cid = Number(conn.connectorId ?? idx);
+        const enrichedTx = enrichActiveTx(conn.activeTx || activeTxMap[String(cid)] || null, conn.status, conn.telemetry);
         normalizedConnectors.push({
           ...conn,
           connectorId: cid,
           id: cid,
-          activeTx: conn.activeTx || activeTxMap[String(cid)] || null,
+          activeTx: enrichedTx,
         });
       });
     } else if (typeof rawConnectors === "object") {
       Object.entries(rawConnectors).forEach(([key, conn]) => {
         if (!conn || typeof conn !== "object") return;
         const cid = Number(conn.connectorId ?? key);
+        const enrichedTx = enrichActiveTx(conn.activeTx || activeTxMap[String(cid)] || null, conn.status, conn.telemetry);
         normalizedConnectors.push({
           ...conn,
           connectorId: cid,
           id: cid,
-          activeTx: conn.activeTx || activeTxMap[String(cid)] || null,
+          activeTx: enrichedTx,
         });
       });
     }
+
+    const activeConnector = normalizedConnectors.find((c) => c.status === "Charging" && c.activeTx);
+    const activeTransaction = activeConnector?.activeTx || enrichActiveTx(Object.values(activeTxMap)[0] || null, "Charging", null);
 
     return {
       charger: {

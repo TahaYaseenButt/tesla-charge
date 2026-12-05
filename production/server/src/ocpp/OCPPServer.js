@@ -53,8 +53,8 @@ export class OCPPServer {
       },
     });
 
-    // Active-session MeterValues watchdog: every 20s, poll chargers whose Charging connector
-    // hasn't reported fresh telemetry in >18s (e.g., offline-started sessions with transactionId=0)
+    // Active-session MeterValues watchdog: every 5s, poll chargers whose Charging connector
+    // hasn't reported fresh telemetry in >4s so Home screen stays real-time on refresh
     if (!this._meterPollInterval) {
       this._meterPollInterval = setInterval(async () => {
         for (const [id, conn] of this.connections.entries()) {
@@ -67,14 +67,14 @@ export class OCPPServer {
               if (!cid || cid < 1) continue;
               if (c.status === "Charging") {
                 const updatedMs = c.telemetry?.updatedAt ? new Date(c.telemetry.updatedAt).getTime() : 0;
-                if (!updatedMs || Date.now() - updatedMs > 18000) {
+                if (!updatedMs || Date.now() - updatedMs > 4000) {
                   this.triggerMessage(id, "MeterValues", cid).catch(() => {});
                 }
               }
             }
           } catch (_e) {}
         }
-      }, 20000);
+      }, 5000);
     }
 
     // Handle WebSocket upgrade
