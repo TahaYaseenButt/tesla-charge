@@ -235,7 +235,14 @@ apiRouter.post("/chargers/:chargePointId/setup", async (req, res) => {
       patch.model = m;
       patch.displayModel = m;
       const lower = m.toLowerCase();
-      patch.powerRatingKw = lower.includes("30") ? 30 : lower.includes("240") || lower.includes("220") ? 240 : 60;
+      patch.powerRatingKw =
+        lower.includes("21") || lower.includes("ac")
+          ? 21
+          : lower.includes("30")
+          ? 30
+          : lower.includes("240") || lower.includes("220")
+          ? 240
+          : 60;
     }
     if (location !== undefined) {
       patch.location = location;
@@ -456,16 +463,23 @@ apiRouter.post("/system/time/sync", async (_req, res) => {
  */
 function resolveChargerImages(modelStr, isConnectedA, isConnectedB) {
   const m = String(modelStr || "").toLowerCase();
-  const is30kW = m.includes("30") || m.includes("single");
-  const is60kW = m.includes("60");
-  const is240kW = m.includes("240") || (!is30kW && !is60kW);
+  const is21kW = m.includes("21") || m.includes("ac");
+  const is30kW = !is21kW && (m.includes("30") || m.includes("single"));
+  const isSingleGun = is21kW || is30kW;
+  const is60kW = !isSingleGun && m.includes("60");
+  const is240kW = !isSingleGun && !is60kW;
 
   let category = "240kW";
   let powerKw = 240;
   let modelImage = "/assets/images/models/charger_240kw.png";
   let stateImage = "/assets/images/states/state_240kw_idle.png";
 
-  if (is30kW) {
+  if (is21kW) {
+    category = "21kW";
+    powerKw = 21;
+    modelImage = "/assets/images/models/charger_21kw.png";
+    stateImage = isConnectedA ? "/assets/images/states/state_21kw_connected.png" : "/assets/images/states/state_21kw_idle.png";
+  } else if (is30kW) {
     category = "30kW";
     powerKw = 30;
     modelImage = "/assets/images/models/charger_30kw.png";
@@ -489,7 +503,7 @@ function resolveChargerImages(modelStr, isConnectedA, isConnectedB) {
     else stateImage = "/assets/images/states/state_240kw_idle.png";
   }
 
-  return { category, powerKw, modelImage, stateImage, is30kW, is60kW, is240kW };
+  return { category, powerKw, modelImage, stateImage, is21kW, is30kW, isSingleGun, is60kW, is240kW };
 }
 
 /**
@@ -575,7 +589,7 @@ apiRouter.get("/chargers", async (_req, res) => {
                 : null,
               activeTx: live?.activeTx?.["1"] || c1?.activeTx || null,
             },
-            ...(images.is30kW
+            ...(images.isSingleGun
               ? {}
               : {
                   "2": {

@@ -172,6 +172,9 @@
           <button onclick="setFilter('30kw')" id="filter-30kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
             30 kW
           </button>
+          <button onclick="setFilter('21kw')" id="filter-21kw" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition bg-[#F5F5F5] text-[#111111]">
+            21 kW AC
+          </button>
         </div>
 
         <div class="min-w-[220px]">
@@ -344,6 +347,7 @@
               <button type="button" onclick="toggleModelChip(this, '240kW')" data-model="240kW" class="fw-model-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#111111] text-white transition">240kW</button>
               <button type="button" onclick="toggleModelChip(this, '60kW')" data-model="60kW" class="fw-model-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#F5F5F5] text-[#737373] transition">60kW</button>
               <button type="button" onclick="toggleModelChip(this, '30kW')" data-model="30kW" class="fw-model-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#F5F5F5] text-[#737373] transition">30kW</button>
+              <button type="button" onclick="toggleModelChip(this, '21kW')" data-model="21kW" class="fw-model-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#F5F5F5] text-[#737373] transition">21kW</button>
               <button type="button" onclick="toggleModelChip(this, 'All')" data-model="All" class="fw-model-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#F5F5F5] text-[#737373] transition">All</button>
             </div>
           </div>
@@ -374,6 +378,7 @@
               <button onclick="setFwFilter('240kW')" id="fw-filter-240kW" class="fw-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#737373]">240kW</button>
               <button onclick="setFwFilter('60kW')" id="fw-filter-60kW" class="fw-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#737373]">60kW</button>
               <button onclick="setFwFilter('30kW')" id="fw-filter-30kW" class="fw-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#737373]">30kW</button>
+              <button onclick="setFwFilter('21kW')" id="fw-filter-21kW" class="fw-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#737373]">21kW</button>
             </div>
           </div>
           <button onclick="loadFirmwareFiles()" class="text-xs font-semibold text-[#0095F6]">Refresh</button>
@@ -695,12 +700,28 @@
 
         <!-- OCPP Config Tab -->
         <div id="tab-config" class="hidden space-y-3">
+          <!-- Station Model Variant Selector -->
+          <div class="bg-[#F5F5F5] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[#111111]">Charger Model</span>
+            <div class="flex items-center gap-2">
+              <select id="cfg-model-select" class="bg-white rounded-lg px-3 py-1.5 text-xs font-semibold focus:outline-none">
+                <option value="21kW">21 kW AC (1 Gun)</option>
+                <option value="30kW">30 kW DC (1 Gun)</option>
+                <option value="60kW">60 kW DC (2 Guns)</option>
+                <option value="240kW">240 kW DC (2 Guns)</option>
+              </select>
+              <button onclick="saveStationModelVariant()" class="px-3 py-1.5 rounded-lg bg-[#111111] hover:opacity-85 text-white text-xs font-semibold">
+                Save Model
+              </button>
+            </div>
+          </div>
+
           <div class="flex flex-wrap items-center justify-between gap-2">
             <input
               type="text"
               id="cfg-filter-input"
               oninput="renderStationConfigList()"
-              placeholder="Search key"
+              placeholder="Search OCPP key"
               class="bg-[#F5F5F5] rounded-lg px-3 py-2 text-xs focus:outline-none w-48"
             />
             <button onclick="loadStationConfig()" class="px-3.5 py-2 rounded-lg bg-[#111111] text-white text-xs font-semibold">
@@ -1186,7 +1207,8 @@
       else if (currentFilter === 'offline') filtered = filtered.filter(c => !c.isOnline);
       else if (currentFilter === '240kw') filtered = filtered.filter(c => c.powerRatingKw >= 200 || c.model?.includes('240'));
       else if (currentFilter === '60kw') filtered = filtered.filter(c => (c.powerRatingKw >= 50 && c.powerRatingKw < 200) || c.model?.includes('60'));
-      else if (currentFilter === '30kw') filtered = filtered.filter(c => c.powerRatingKw <= 40 || c.model?.includes('30'));
+      else if (currentFilter === '30kw') filtered = filtered.filter(c => (c.powerRatingKw > 25 && c.powerRatingKw <= 40) || c.model?.includes('30'));
+      else if (currentFilter === '21kw') filtered = filtered.filter(c => c.powerRatingKw <= 25 || c.model?.toLowerCase().includes('21') || c.model?.toLowerCase().includes('ac'));
 
       if (searchQuery) {
         filtered = filtered.filter(c =>
@@ -1203,7 +1225,9 @@
 
       container.innerHTML = filtered.map(c => {
         const isOnline = Boolean(c.isOnline);
-        const is30kW = c.powerRatingKw <= 40 || c.model?.includes('30');
+        const is21kW = c.powerRatingKw <= 25 || c.model?.toLowerCase().includes('21') || c.model?.toLowerCase().includes('ac');
+        const is30kW = !is21kW && (c.powerRatingKw <= 40 || c.model?.includes('30'));
+        const isSingleGun = is21kW || is30kW;
         const c1 = c.connectors?.['1'] || {};
         const c2 = c.connectors?.['2'] || {};
 
@@ -1218,21 +1242,23 @@
         const energy1 = isOnline ? Number(c1.energyKwh || 0).toFixed(2) : '0.00';
         const energy2 = isOnline ? Number(c2.energyKwh || 0).toFixed(2) : '0.00';
         const isPluggedA = isOnline && ['Charging', 'Preparing', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'].includes(status1);
-        const isPluggedB = isOnline && !is30kW && ['Charging', 'Preparing', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'].includes(status2);
+        const isPluggedB = isOnline && !isSingleGun && ['Charging', 'Preparing', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'].includes(status2);
         const soc1 = isPluggedA ? c1.soc : null;
         const soc2 = isPluggedB ? c2.soc : null;
 
         const isChargingA = isOnline && status1 === 'Charging';
-        const isChargingB = isOnline && !is30kW && status2 === 'Charging';
+        const isChargingB = isOnline && !isSingleGun && status2 === 'Charging';
         const isAnyCharging = isChargingA || isChargingB;
-        const totalLivePower = (Number(power1) + (is30kW ? 0 : Number(power2))).toFixed(1);
+        const totalLivePower = (Number(power1) + (isSingleGun ? 0 : Number(power2))).toFixed(1);
 
         const connSet = ['Charging', 'Preparing', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'];
         const connA = isOnline && connSet.includes(status1);
-        const connB = isOnline && !is30kW && connSet.includes(status2);
+        const connB = isOnline && !isSingleGun && connSet.includes(status2);
 
         let modelImg = '/assets/images/models/charger_240kw.png';
-        if (is30kW) {
+        if (is21kW) {
+          modelImg = connA ? '/assets/images/states/state_21kw_connected.png' : '/assets/images/models/charger_21kw.png';
+        } else if (is30kW) {
           modelImg = connA ? '/assets/images/states/state_30kw_connected.png' : '/assets/images/models/charger_30kw.png';
         } else if (c.powerRatingKw <= 80 || c.model?.includes('60')) {
           if (connA && connB) modelImg = '/assets/images/states/state_both.png';
@@ -1245,7 +1271,7 @@
           else if (connB) modelImg = '/assets/images/states/state_240kw_right.png';
           else modelImg = '/assets/images/models/charger_240kw.png';
         }
-        modelImg += '?v=hd2';
+        modelImg += '?v=hd3';
 
         let heroTitle = isOnline ? 'Ready' : 'Offline';
         if (isAnyCharging) heroTitle = `${totalLivePower} kW`;
@@ -1260,7 +1286,7 @@
                   <h3 class="text-[15px] font-bold ${isOnline ? 'text-[#111111]' : 'text-[#737373]'}">${escapeHtml(c.id)}</h3>
                 </div>
                 <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F5F5F5] text-[#737373]">
-                  ${c.powerRatingKw || (is30kW ? 30 : 240)} kW
+                  ${is21kW ? '21 kW AC' : `${c.powerRatingKw || (is30kW ? 30 : 240)} kW`}
                 </span>
               </div>
 
@@ -1274,7 +1300,7 @@
                 </div>
               </div>
 
-              ${is30kW ? `
+              ${isSingleGun ? `
                 <div class="bg-[#F5F5F5] rounded-xl p-3 mb-4 flex items-center justify-between ${isOnline ? '' : 'opacity-65'}">
                   <div class="flex items-center gap-2">
                     <span class="h-2 w-2 rounded-full" style="background-color: ${theme1.color};"></span>
@@ -1675,21 +1701,56 @@
       }
     }
 
+    async function saveStationModelVariant() {
+      if (!selectedCharger) return;
+      const model = document.getElementById('cfg-model-select')?.value;
+      if (!model) return;
+      try {
+        const res = await fetch(`/api/chargers/${encodeURIComponent(selectedCharger.id)}/setup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showModalStatus(`Model updated to ${model}`);
+          fetchChargers();
+        } else {
+          showModalStatus(data.error || 'Failed to update model', true);
+        }
+      } catch (err) {
+        showModalStatus(err.message, true);
+      }
+    }
+
     function renderStationConfigList() {
       const box = document.getElementById('cfg-list-box');
+      const modelSel = document.getElementById('cfg-model-select');
+      if (modelSel && selectedCharger) {
+        const cat = String(selectedCharger.category || selectedCharger.model || '').toLowerCase();
+        modelSel.value = cat.includes('21') || cat.includes('ac') ? '21kW' : cat.includes('30') ? '30kW' : cat.includes('60') ? '60kW' : '240kW';
+      }
       const q = (document.getElementById('cfg-filter-input').value || '').trim().toLowerCase();
       const items = stationConfigKeys.filter(item => !q || String(item.key).toLowerCase().includes(q));
       if (!items.length) {
         box.innerHTML = `<div class="p-4 text-center text-[#A3A3A3]">None</div>`;
         return;
       }
-      box.innerHTML = items.map((item, idx) => `
+      box.innerHTML = items.map((item, idx) => {
+        const valLower = String(item.value ?? '').trim().toLowerCase();
+        const isBool = !item.readonly && (valLower === 'true' || valLower === 'false');
+        return `
         <div class="px-3.5 py-2.5 flex items-center justify-between gap-3">
           <div class="min-w-0 flex-1">
             <div class="font-semibold mono truncate">${escapeHtml(item.key)}</div>
           </div>
           ${item.readonly ? `
-            <span class="mono text-[#737373] truncate max-w-[200px]">${escapeHtml(item.value)}</span>
+            <span class="mono text-[#737373] truncate max-w-[220px]" title="${escapeHtml(item.value)}">${escapeHtml(item.value)}</span>
+          ` : isBool ? `
+            <div class="flex items-center gap-1">
+              <button onclick="pushConfigKeyValue('${escapeHtml(item.key)}', 'true')" class="px-2.5 py-1 rounded text-[11px] font-bold ${valLower === 'true' ? 'bg-[#10B981] text-white' : 'bg-[#F5F5F5] text-[#737373]'}">True</button>
+              <button onclick="pushConfigKeyValue('${escapeHtml(item.key)}', 'false')" class="px-2.5 py-1 rounded text-[11px] font-bold ${valLower === 'false' ? 'bg-[#111111] text-white' : 'bg-[#F5F5F5] text-[#737373]'}">False</button>
+            </div>
           ` : `
             <div class="flex items-center gap-1.5">
               <input id="cfg-val-${idx}" value="${escapeHtml(item.value)}" class="bg-[#F5F5F5] rounded px-2.5 py-1 mono text-xs w-36 focus:outline-none" />
@@ -1699,7 +1760,8 @@
             </div>
           `}
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     async function updateConfigKey(key, inputId) {
