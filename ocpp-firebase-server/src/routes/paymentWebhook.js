@@ -85,23 +85,39 @@ apiRouter.post("/chargers/:chargePointId/reset", async (req, res) => {
  */
 apiRouter.post("/chargers/:chargePointId/stop", async (req, res) => {
   const { chargePointId } = req.params;
+  const connectorId = Number(req.body?.connectorId || 1);
   let transactionId = req.body?.transactionId;
 
   try {
     if (!transactionId) {
       const live = await getChargerLiveState(chargePointId);
-      transactionId = live?.activeTx?.["1"]?.transactionId || 
-                      live?.activeTx?.["2"]?.transactionId || 
-                      live?.activeTx?.transactionId;
+      const connectorsArr = Array.isArray(live?.connectors) ? live.connectors : [];
+      const targetConn = connectorsArr.find((c) => Number(c?.connectorId) === connectorId) || connectorsArr[connectorId];
+      const anyActiveConn = connectorsArr.find((c) => c?.activeTx?.transactionId);
+      transactionId =
+        targetConn?.activeTx?.transactionId ||
+        live?.activeTransactions?.[String(connectorId)]?.transactionId ||
+        live?.activeTransaction?.transactionId ||
+        anyActiveConn?.activeTx?.transactionId ||
+        live?.activeTx?.[String(connectorId)]?.transactionId ||
+        live?.activeTx?.["1"]?.transactionId ||
+        live?.activeTx?.["2"]?.transactionId ||
+        live?.activeTx?.transactionId;
     }
-    const result = await ocppServer.remoteStopTransaction(chargePointId, transactionId);
+
+    const numericTxId = Number(transactionId);
+    if (!numericTxId || Number.isNaN(numericTxId)) {
+      return res.status(400).json({ success: false, error: "No active transaction found to stop" });
+    }
+
+    const result = await ocppServer.remoteStopTransaction(chargePointId, numericTxId);
     // Auto-unlock connector immediately on stop (no payment required)
     setTimeout(async () => {
       try {
-        await ocppServer.unlockConnector(chargePointId, req.body?.connectorId || 1);
+        await ocppServer.unlockConnector(chargePointId, connectorId);
       } catch (_e) {}
     }, 1000);
-    return res.json({ success: true, result, stoppedTransactionId: transactionId });
+    return res.json({ success: true, result, stoppedTransactionId: numericTxId });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
