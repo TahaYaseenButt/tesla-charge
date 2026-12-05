@@ -340,6 +340,53 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
       return res.json({ success: true, result, response: result });
     }
 
+    if (action === "SetChargingProfile") {
+      const limitAmps = Number(body.limitAmps ?? params.limitAmps ?? body.limit ?? params.limit);
+      if (!Number.isFinite(limitAmps) || limitAmps < 6 || limitAmps > 80) {
+        return res.status(400).json({ success: false, error: "limitAmps must be between 6 and 80 A." });
+      }
+      let activeTxId = null;
+      const isRealOcppId = (v) => {
+        const n = Number(v);
+        return Number.isFinite(n) && n > 0 && n < 1000000000000;
+      };
+      const live = await getChargerLiveState(safeId).catch(() => null);
+      if (live) {
+        const connectorsArr = Array.isArray(live.connectors) ? live.connectors : Object.values(live.connectors || {});
+        const targetConn = connectorsArr.find((c) => Number(c?.connectorId) === connId);
+        const candidates = [
+          targetConn?.activeTx?.transactionId,
+          live?.activeTransactions?.[String(connId)]?.transactionId,
+          live?.activeTransaction?.transactionId,
+        ];
+        const found = candidates.find(isRealOcppId);
+        if (found) activeTxId = Number(found);
+      }
+      if (!activeTxId) {
+        return res.status(400).json({ success: false, error: "Start charging first to apply a live AC power limit." });
+      }
+      const roundedAmps = Math.round(limitAmps);
+      const profilePayload = {
+        connectorId: connId,
+        csChargingProfiles: {
+          chargingProfileId: 1,
+          transactionId: activeTxId,
+          stackLevel: 1,
+          chargingProfilePurpose: "TxProfile",
+          chargingProfileKind: "Relative",
+          chargingSchedule: {
+            chargingRateUnit: "A",
+            chargingSchedulePeriod: [{ startPeriod: 0, limit: roundedAmps }],
+          },
+        },
+      };
+      const result = await ocppServer.sendCall(exactId, "SetChargingProfile", profilePayload);
+      if (result?.status === "Rejected") {
+        return res.status(400).json({ success: false, error: `Charger rejected ${roundedAmps} A limit.`, result });
+      }
+      return res.json({ success: true, result, response: result, limitAmps: roundedAmps });
+    }
+
     return res.status(400).json({ success: false, error: `Unsupported command action: ${action}` });
   } catch (err) {
     console.error(`[Command Dispatch] Error executing ${action} on ${safeId}:`, err.message);
