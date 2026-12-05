@@ -1194,11 +1194,38 @@ apiRouter.get("/chargers/:chargePointId/history", async (req, res) => {
       console.warn(`[API Warning] /api/chargers/${cleanId}/history Firestore query:`, fsErr.message);
     }
 
-    const history = Array.from(mergedMap.values()).sort((a, b) => {
+    const sorted = Array.from(mergedMap.values()).sort((a, b) => {
       const tA = new Date(a.createdAt || a.startTime || a.stopTime || a.updatedAt || 0).getTime();
       const tB = new Date(b.createdAt || b.startTime || b.stopTime || b.updatedAt || 0).getTime();
       return tB - tA;
     });
+
+    // Deduplicate overlapping offline-upload vs auto-bootstrapped duplicates (same energy within 0.15 kWh & start/stop within 15 min)
+    const history = [];
+    for (const tx of sorted) {
+      const kwh = Number(tx.energyDeliveredKwh) || (Number(tx.energyDeliveredWh) > 0 ? Number(tx.energyDeliveredWh) / 1000 : 0);
+      const tStart = new Date(tx.startTime || tx.createdAt || 0).getTime();
+      const tStop = new Date(tx.stopTime || tx.updatedAt || 0).getTime();
+      const dupIdx = history.findIndex((existing) => {
+        const eKwh = Number(existing.energyDeliveredKwh) || (Number(existing.energyDeliveredWh) > 0 ? Number(existing.energyDeliveredWh) / 1000 : 0);
+        if (Math.abs(kwh - eKwh) > 0.15) return false;
+        const eStart = new Date(existing.startTime || existing.createdAt || 0).getTime();
+        const eStop = new Date(existing.stopTime || existing.updatedAt || 0).getTime();
+        const startClose = tStart > 0 && eStart > 0 && Math.abs(tStart - eStart) <= 15 * 60 * 1000;
+        const stopClose = tStop > 0 && eStop > 0 && Math.abs(tStop - eStop) <= 15 * 60 * 1000;
+        return startClose || stopClose;
+      });
+      if (dupIdx === -1) {
+        history.push(tx);
+      } else {
+        const existing = history[dupIdx];
+        const existingHasSoc = typeof existing.socStart === "number" || typeof existing.socStop === "number";
+        const currentHasSoc = typeof tx.socStart === "number" || typeof tx.socStop === "number";
+        if (currentHasSoc && !existingHasSoc) {
+          history[dupIdx] = tx;
+        }
+      }
+    }
 
     return res.json({ success: true, count: history.length, transactions: history });
   } catch (err) {
