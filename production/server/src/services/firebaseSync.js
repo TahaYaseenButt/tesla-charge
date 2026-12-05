@@ -42,11 +42,17 @@ setTimeout(async () => {
     }
     if (liveSnap && liveSnap.exists()) {
       const liveAll = liveSnap.val() || {};
+      const existingLive = getLocalDbSnapshot().live || {};
       const flat = {};
       for (const [cid, data] of Object.entries(liveAll)) {
-        flat[`live/${cid}`] = data;
+        // Never overwrite fresher local disk state with stale Firebase RTDB data on restart
+        if (!existingLive[cid]) {
+          flat[`live/${cid}`] = data;
+        }
       }
-      shadowApplyLiveUpdates(flat);
+      if (Object.keys(flat).length > 0) {
+        shadowApplyLiveUpdates(flat);
+      }
     }
     markLocalDbSeeded();
     console.log(`[LocalDB] Side-by-side seed complete (${chSnap?.size || 0} chargers, ${txSnap?.size || 0} transactions).`);
@@ -887,11 +893,21 @@ export async function saveStopTransaction(transactionId, chargePointId, meterSto
     // Only fall back to connector telemetry SoC if socStop is still null AND this is not a delayed PowerLoss recovery
     if (socStop === null && reason !== "PowerLoss") {
       try {
-        const connSnap = await get(ref(rtdb, livePath(chargePointId, "connectors", connIdNum, "telemetry")));
-        if (connSnap.exists() && typeof connSnap.val()?.soc === 'number' && connSnap.val().soc > 0) {
-          socStop = connSnap.val().soc;
+        const localLive = getLocalDbSnapshot().live?.[String(chargePointId || "").toLowerCase()];
+        const localSoc = localLive?.connectors?.[String(connIdNum)]?.telemetry?.soc ?? localLive?.activeTx?.[String(connIdNum)]?.socCurrent;
+        if (typeof localSoc === "number" && localSoc > 0) {
+          socStop = localSoc;
         }
       } catch (_e) {}
+
+      if (socStop === null) {
+        try {
+          const connSnap = await get(ref(rtdb, livePath(chargePointId, "connectors", connIdNum, "telemetry")));
+          if (connSnap.exists() && typeof connSnap.val()?.soc === 'number' && connSnap.val().soc > 0) {
+            socStop = connSnap.val().soc;
+          }
+        } catch (_e) {}
+      }
 
       try {
         if (socStop === null) {
@@ -939,6 +955,7 @@ export async function saveStopTransaction(transactionId, chargePointId, meterSto
     };
     await set(ref(rtdb, livePath(chargePointId, "lastCompletedTx")), completed);
     saveLocalServerTransaction(completed);
+    shadowUpsertTransaction(transactionId, completed);
     const connIdStr = String(base.connectorId ?? live?.connectorId ?? 1);
     const targetConnKey = live?.connectorId || connIdStr;
 
