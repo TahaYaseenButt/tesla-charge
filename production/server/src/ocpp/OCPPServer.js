@@ -70,6 +70,11 @@ export class OCPPServer {
                 if (!updatedMs || Date.now() - updatedMs > 4000) {
                   this.triggerMessage(id, "MeterValues", cid).catch(() => {});
                 }
+                const pKw = Number(c.telemetry?.powerKw || 0);
+                const curA = Number(c.telemetry?.currentL1 || c.telemetry?.current || 0);
+                if (pKw === 0 && curA === 0) {
+                  this.triggerMessage(id, "StatusNotification", cid).catch(() => {});
+                }
               }
             }
           } catch (_e) {}
