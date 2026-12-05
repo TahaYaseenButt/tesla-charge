@@ -10,6 +10,37 @@ import { getKarachiIso, getKarachiDateString, getClockStatus, syncTrueInternetTi
 export const apiRouter = express.Router();
 
 /**
+ * POST /api/auth/check-reset-method
+ * Checks if an email exists in users collection and whether it uses Google or Password
+ */
+apiRouter.post("/auth/check-reset-method", async (req, res) => {
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  if (!email || !email.includes("@")) {
+    return res.status(400).json({ success: false, error: "Valid email is required." });
+  }
+  try {
+    const snap = await getDocs(collection(db, "users"));
+    const match = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .find((u) => String(u.email || "").trim().toLowerCase() === email);
+
+    if (!match) {
+      return res.json({ success: true, exists: false, authProvider: null, providers: [] });
+    }
+    const providers = Array.isArray(match.authProviders) ? match.authProviders : [];
+    const authProvider = match.authProvider || (providers.includes("google.com") && !providers.includes("password") ? "google" : "password");
+    return res.json({
+      success: true,
+      exists: true,
+      authProvider,
+      providers,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
  * Bank Payment Webhook:
  * When bank confirms customer has paid the QR code:
  * 1. Mark transaction as Paid in Firestore
