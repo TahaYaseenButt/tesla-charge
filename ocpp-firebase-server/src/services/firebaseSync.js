@@ -975,6 +975,9 @@ export async function saveStopTransaction(transactionId, chargePointId, meterSto
       createdAt: base.createdAt || base.startTime || null,
       ...finalFields,
     };
+    shadowApplyLiveUpdates({
+      [livePath(chargePointId, "lastCompletedTx")]: completed,
+    });
     await set(ref(rtdb, livePath(chargePointId, "lastCompletedTx")), completed);
     saveLocalServerTransaction(completed);
     shadowUpsertTransaction(transactionId, completed);
@@ -1166,6 +1169,23 @@ export async function getChargerLiveState(chargePointId) {
     const activeConnector = normalizedConnectors.find((c) => c.status === "Charging" && c.activeTx);
     const activeTransaction = activeConnector?.activeTx || enrichActiveTx(Object.values(activeTxMap)[0] || null, "Charging", null);
 
+    // Self-heal lastCompletedTx: always pick the newest completed non-zero session from local ledger if fresher than live.lastCompletedTx
+    let latestCompleted = live.lastCompletedTx || null;
+    try {
+      const localTxs = Object.values(getLocalDbSnapshot().transactions || {});
+      let bestTs = latestCompleted ? new Date(latestCompleted.stopTime || latestCompleted.updatedAt || latestCompleted.startTime || 0).getTime() : 0;
+      for (const tx of localTxs) {
+        if (!tx || String(tx.chargePointId || "").toLowerCase() !== cacheKey) continue;
+        const kwh = Number(tx.energyDeliveredKwh) || (Number(tx.energyDeliveredWh) > 0 ? Number(tx.energyDeliveredWh) / 1000 : 0);
+        if (kwh <= 0 || tx.status === "Charging") continue;
+        const ts = new Date(tx.stopTime || tx.updatedAt || tx.startTime || 0).getTime();
+        if (ts > bestTs) {
+          bestTs = ts;
+          latestCompleted = tx;
+        }
+      }
+    } catch (_e) {}
+
     return {
       charger: {
         ...chargerInfo,
@@ -1175,7 +1195,7 @@ export async function getChargerLiveState(chargePointId) {
       connectors: normalizedConnectors,
       activeTransaction,
       activeTransactions: activeTxMap,
-      lastCompletedTx: live.lastCompletedTx || null,
+      lastCompletedTx: latestCompleted,
       powerLimits: live.powerLimits || {},
     };
   } catch (err) {
