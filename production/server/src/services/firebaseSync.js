@@ -1,6 +1,58 @@
 import { db, rtdb } from "../config/firebase.js";
 import { doc, setDoc, getDoc, updateDoc, collection, query, where, limit, getDocs, deleteField } from "firebase/firestore";
-import { ref, update, set, get, remove } from "firebase/database";
+import { ref, update as fbUpdate, set, get, remove } from "firebase/database";
+import {
+  shadowApplyLiveUpdates,
+  shadowUpsertCharger,
+  shadowUpsertTransaction,
+  markLocalDbSeeded,
+} from "./localDb.js";
+
+// Side-by-side shadow wrapper: writes to Firebase RTDB AND localDb RAM+disk snapshot simultaneously
+async function update(r, updatesObj) {
+  try {
+    const base = r?._path?.pieces_?.join?.("/") || "";
+    if (base && updatesObj && typeof updatesObj === "object") {
+      const prefixed = {};
+      for (const [k, v] of Object.entries(updatesObj)) {
+        prefixed[`${base}/${k}`] = v;
+      }
+      shadowApplyLiveUpdates(prefixed);
+    } else {
+      shadowApplyLiveUpdates(updatesObj);
+    }
+  } catch (_e) {}
+  return fbUpdate(r, updatesObj);
+}
+
+// One-time non-blocking seed of localDb from Firebase on startup for side-by-side parity
+setTimeout(async () => {
+  try {
+    const [chSnap, txSnap, liveSnap] = await Promise.all([
+      getDocs(collection(db, "chargers")).catch(() => null),
+      getDocs(collection(db, "transactions")).catch(() => null),
+      get(ref(rtdb, "live")).catch(() => null),
+    ]);
+    if (chSnap) {
+      chSnap.docs.forEach((d) => shadowUpsertCharger(d.id, d.data()));
+    }
+    if (txSnap) {
+      txSnap.docs.forEach((d) => shadowUpsertTransaction(d.id, d.data()));
+    }
+    if (liveSnap && liveSnap.exists()) {
+      const liveAll = liveSnap.val() || {};
+      const flat = {};
+      for (const [cid, data] of Object.entries(liveAll)) {
+        flat[`live/${cid}`] = data;
+      }
+      shadowApplyLiveUpdates(flat);
+    }
+    markLocalDbSeeded();
+    console.log(`[LocalDB] Side-by-side seed complete (${chSnap?.size || 0} chargers, ${txSnap?.size || 0} transactions).`);
+  } catch (err) {
+    console.warn("[LocalDB] Seed notice:", err.message);
+  }
+}, 3000);
 import fs from "fs";
 import path from "path";
 import { sendPushNotification } from "./notificationService.js";

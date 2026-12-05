@@ -2,12 +2,87 @@ import express from "express";
 import os from "os";
 import { ocppServer } from "../ocpp/OCPPServer.js";
 import { updateTransactionPayment, getChargerLiveState, getLocalServerTransactions } from "../services/firebaseSync.js";
+import { getLocalDbSnapshot } from "../services/localDb.js";
 import { db, rtdb } from "../config/firebase.js";
 import { collection, getDocs, doc, getDoc, setDoc, query, where, orderBy, limit } from "firebase/firestore";
 import { ref, get, set, update } from "firebase/database";
 import { getKarachiIso, getKarachiDateString, getClockStatus, syncTrueInternetTime } from "../utils/time.js";
 
 export const apiRouter = express.Router();
+
+/**
+ * GET /api/system/db-compare
+ * Side-by-side parity check between Local DB (RAM + disk) and Firebase (Firestore + RTDB)
+ */
+apiRouter.get("/system/db-compare", async (_req, res) => {
+  try {
+    const localSnap = getLocalDbSnapshot();
+    const localTxList = Object.values(localSnap.transactions || {});
+    const localChargers = Object.keys(localSnap.chargers || {});
+    const localLiveKeys = Object.keys(localSnap.live || {});
+
+    const [fsChargersSnap, fsTxSnap, rtdbLiveSnap] = await Promise.all([
+      getDocs(collection(db, "chargers")).catch(() => null),
+      getDocs(collection(db, "transactions")).catch(() => null),
+      get(ref(rtdb, "live")).catch(() => null),
+    ]);
+
+    const fbChargers = fsChargersSnap ? fsChargersSnap.docs.map((d) => d.id) : [];
+    const fbTxList = fsTxSnap ? fsTxSnap.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
+    const fbLive = rtdbLiveSnap && rtdbLiveSnap.exists() ? rtdbLiveSnap.val() : {};
+
+    const sumKwh = (arr) =>
+      Number(arr.reduce((s, t) => s + (Number(t.energyDeliveredKwh) || (Number(t.energyDeliveredWh) ? Number(t.energyDeliveredWh) / 1000 : 0)), 0).toFixed(2));
+    const sumCost = (arr) =>
+      Math.round(arr.reduce((s, t) => s + (Number(t.cost) || 0), 0));
+
+    const localKwh = sumKwh(localTxList);
+    const fbKwh = sumKwh(fbTxList);
+    const localCost = sumCost(localTxList);
+    const fbCost = sumCost(fbTxList);
+
+    const anomalies = [];
+    if (localChargers.length !== fbChargers.length) {
+      anomalies.push(`Charger count mismatch: local=${localChargers.length} vs firebase=${fbChargers.length}`);
+    }
+    if (localTxList.length !== fbTxList.length) {
+      anomalies.push(`Transaction count mismatch: local=${localTxList.length} vs firebase=${fbTxList.length}`);
+    }
+    if (Math.abs(localKwh - fbKwh) > 0.5) {
+      anomalies.push(`Total kWh mismatch: local=${localKwh} vs firebase=${fbKwh}`);
+    }
+    for (const cid of fbChargers) {
+      const lStatus = localSnap.live?.[cid]?.status || "Offline";
+      const fStatus = fbLive?.[cid]?.status || "Offline";
+      if (lStatus !== fStatus) {
+        anomalies.push(`Live status mismatch on ${cid}: local=${lStatus} vs firebase=${fStatus}`);
+      }
+    }
+
+    return res.json({
+      success: true,
+      parityOk: anomalies.length === 0,
+      anomalies,
+      local: {
+        chargersCount: localChargers.length,
+        liveChargers: localLiveKeys,
+        transactionsCount: localTxList.length,
+        totalKwh: localKwh,
+        totalRevenuePkr: localCost,
+        stats: localSnap.stats,
+      },
+      firebase: {
+        chargersCount: fbChargers.length,
+        liveChargers: Object.keys(fbLive || {}),
+        transactionsCount: fbTxList.length,
+        totalKwh: fbKwh,
+        totalRevenuePkr: fbCost,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
 
 /**
  * POST /api/auth/check-reset-method
