@@ -956,9 +956,7 @@ apiRouter.get("/chargers/:chargePointId/history", async (req, res) => {
         const key = String(tx.transactionId || tx.id || "").trim();
         if (!key) return;
         const prev = mergedMap.get(key);
-        if (!prev || Number(tx.energyDeliveredKwh || 0) >= Number(prev.energyDeliveredKwh || 0)) {
-          mergedMap.set(key, { ...(prev || {}), ...tx, chargePointId: cleanId });
-        }
+        mergedMap.set(key, { ...(prev || {}), ...tx, chargePointId: cleanId });
       });
     } catch (_fsErr) {}
 
