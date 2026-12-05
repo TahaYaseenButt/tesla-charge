@@ -425,6 +425,45 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
       }
     }
 
+    // Auto-bootstrap live tracking if power is actively flowing (> 0.5 kW or > 2 A) without an OCPP StartTransaction
+    // (e.g., local/offline-started sessions so energy & price persist across app reloads)
+    const livePowerKw = Number(telemetry.powerKw || 0);
+    const liveCurrentA = Number(telemetry.currentL1 || telemetry.current || 0);
+    if (!resolvedTxId && (livePowerKw > 0.5 || liveCurrentA > 2.0)) {
+      let chargerTariff = 125;
+      try {
+        const cSnap = await getDoc(doc(db, "chargers", chargePointId));
+        if (cSnap.exists() && Number(cSnap.data()?.tariffRate) > 0) {
+          chargerTariff = Number(cSnap.data().tariffRate);
+        }
+      } catch (_e) {}
+
+      const currentWh = Number(telemetry.energyWh || (telemetry.energyKwh ? Math.round(telemetry.energyKwh * 1000) : 0));
+      let baselineWh = currentWh;
+      try {
+        const prevTelSnap = await get(ref(rtdb, livePath(chargePointId, "connectors", targetConnId, "telemetry")));
+        if (prevTelSnap.exists()) {
+          const prevWh = Number(prevTelSnap.val()?.energyWh || 0);
+          if (prevWh > 0 && prevWh <= currentWh && (currentWh - prevWh) < 250000) {
+            baselineWh = prevWh;
+          }
+        }
+      } catch (_e) {}
+
+      resolvedTxId = Math.floor(Date.now() / 1000);
+      act = {
+        transactionId: resolvedTxId,
+        status: "Charging",
+        meterStart: baselineWh,
+        startTime: nowIso(),
+        createdAt: nowIso(),
+        tariffRate: chargerTariff,
+        socStart: typeof telemetry.soc === "number" && telemetry.soc > 0 ? telemetry.soc : null,
+        isAutoTracked: true,
+      };
+      console.log(`[MeterValues] Auto-bootstrapped live session #${resolvedTxId} for ${chargePointId} Gun ${targetConnId} (power=${livePowerKw}kW, meterStart=${baselineWh}Wh, tariff=${chargerTariff})`);
+    }
+
     // If NO active charging session is found, this is a periodic idle/clock-aligned meter value
     if (!resolvedTxId) {
       // Dual-write telemetry only — do NOT set status to Charging, do NOT create activeTx
@@ -479,6 +518,7 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
     updates[`${txBase}/energyDeliveredWh`] = sessionEnergyWh;
     updates[`${txBase}/energyDeliveredKwh`] = sessionEnergyKwh;
     updates[`${txBase}/cost`] = liveCost;
+    updates[`${txBase}/tariffRate`] = effectiveTariff;
     updates[`${txBase}/lastTelemetryAt`] = nowIso();
     if (mStart > 0) updates[`${txBase}/meterStart`] = mStart;
     if (act.startTime) updates[`${txBase}/startTime`] = act.startTime;
@@ -501,6 +541,7 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
       energyDeliveredKwh: sessionEnergyKwh,
       energyDeliveredWh: sessionEnergyWh,
       cost: liveCost,
+      tariffRate: effectiveTariff,
       lastTelemetryAt: nowIso(),
       updatedAt: nowIso(),
     };
