@@ -6,6 +6,7 @@ import {
   shadowUpsertCharger,
   shadowUpsertTransaction,
   markLocalDbSeeded,
+  getLocalDbSnapshot,
 } from "./localDb.js";
 
 // Side-by-side shadow wrapper: writes to Firebase RTDB AND localDb RAM+disk snapshot simultaneously
@@ -248,18 +249,19 @@ function clearPowerLossTimer(chargePointId) {
 }
 
 /**
- * Heartbeat -> RTDB only (was a Firestore write every 30s)
+ * Heartbeat -> Local DB ONLY (zero Firebase RTDB/Firestore writes)
  */
 export async function saveChargerHeartbeat(chargePointId) {
   clearPowerLossTimer(chargePointId);
   try {
-    await update(ref(rtdb, livePath(chargePointId)), {
-      chargePointId,
-      status: "Online",
-      lastHeartbeat: nowIso(),
+    const base = livePath(chargePointId);
+    shadowApplyLiveUpdates({
+      [`${base}/chargePointId`]: chargePointId,
+      [`${base}/status`]: "Online",
+      [`${base}/lastHeartbeat`]: nowIso(),
     });
   } catch (err) {
-    console.error(`[RTDB Error] saveChargerHeartbeat for ${chargePointId}:`, err.message);
+    console.error(`[LocalDB Error] saveChargerHeartbeat for ${chargePointId}:`, err.message);
   }
 }
 
@@ -427,14 +429,15 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
 
     if (resolvedTxId) {
       try {
-        const activeSnap = await get(ref(rtdb, txBase));
-        if (activeSnap.exists()) {
-          act = activeSnap.val() || {};
+        const localLive = getLocalDbSnapshot().live?.[String(chargePointId || "").toLowerCase()];
+        const localAct = localLive?.activeTx?.[String(targetConnId)];
+        if (localAct && typeof localAct === "object") {
+          act = { ...localAct };
         }
       } catch (_e) {}
 
-      // Scenario 1 Recovery: If RTDB activeTx lost meterStart/socStart/createdAt during an internet drop or server restart,
-      // restore full transaction context from Firestore so charging resumes seamlessly without losing data!
+      // Scenario 1 Recovery: If local activeTx lost meterStart/socStart/createdAt during a restart,
+      // restore full transaction context from Firestore history so charging resumes seamlessly!
       if (!act.meterStart || !act.createdAt) {
         try {
           const txDocSnap = await getDoc(doc(db, "transactions", String(resolvedTxId)));
@@ -445,15 +448,13 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
         } catch (_fsRestoreErr) {}
       }
     } else {
-      // If transactionId was omitted by charger, ONLY consider it active if RTDB currently has a Charging session
+      // If transactionId was omitted by charger, ONLY consider it active if Local DB currently has a Charging session
       try {
-        const activeSnap = await get(ref(rtdb, txBase));
-        if (activeSnap.exists()) {
-          const val = activeSnap.val() || {};
-          if (val.transactionId && val.status === "Charging") {
-            act = val;
-            resolvedTxId = Number(val.transactionId);
-          }
+        const localLive = getLocalDbSnapshot().live?.[String(chargePointId || "").toLowerCase()];
+        const val = localLive?.activeTx?.[String(targetConnId)];
+        if (val && val.transactionId && val.status === "Charging") {
+          act = { ...val };
+          resolvedTxId = Number(val.transactionId);
         }
       } catch (_e) {}
 
@@ -619,63 +620,8 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
       }
     }
 
-    // Throttle Firestore live telemetry writes to once every 60s per connector (RTDB still updates every 5s!)
-    const fsThrottleKey = `${chargePointId}:${targetConnId}`;
-    const lastFsWrite = _lastFsMeterWrite.get(fsThrottleKey) || 0;
-    const shouldWriteFs = Date.now() - lastFsWrite >= 60000 || capturedStartSoc !== null;
-
-    if (shouldWriteFs) {
-      _lastFsMeterWrite.set(fsThrottleKey, Date.now());
-      // Live update to Firestore transaction record so energy & cost are always accurate
-      try {
-        const txUpdates = {
-          energyDeliveredKwh: sessionEnergyKwh,
-          energyDeliveredWh: sessionEnergyWh,
-          cost: liveCost,
-          currentPowerKw: telemetry.powerKw || 0,
-          currentEnergyWh: telemetry.energyWh || (telemetry.energyKwh ? Math.round(telemetry.energyKwh * 1000) : 0),
-          lastTelemetryAt: nowIso(),
-        };
-        if (typeof telemetry.soc === 'number' && telemetry.soc > 0) {
-          txUpdates.socCurrent = telemetry.soc;
-          if (capturedStartSoc !== null) {
-            txUpdates.socStart = capturedStartSoc;
-          }
-        }
-        await updateDoc(doc(db, "transactions", String(resolvedTxId)), txUpdates);
-      } catch (_e) {}
-
-      // Dual-write telemetry to Firestore connector (without overwriting connector status)
-      try {
-        const connDocRef = doc(db, "chargers", chargePointId, "connectors", String(targetConnId));
-        await setDoc(
-          connDocRef,
-          {
-            telemetry: {
-              ...telemetry,
-              energyKwh: sessionEnergyKwh > 0 ? sessionEnergyKwh : (telemetry.energyKwh || 0),
-              updatedAt: nowIso(),
-            },
-            activeTx: {
-              transactionId: resolvedTxId,
-              status: sessionStatus,
-              meterStart: mStart,
-              currentPowerKw: telemetry.powerKw || 0,
-              currentEnergyWh: telemetry.energyWh || 0,
-              energyDeliveredKwh: sessionEnergyKwh,
-              energyDeliveredWh: sessionEnergyWh,
-              cost: liveCost,
-              updatedAt: nowIso(),
-            },
-            updatedAt: nowIso(),
-          },
-          { merge: true }
-        );
-      } catch (_fsErr) {}
-    }
-
-    // Single atomic multi-path write to RTDB
-    await update(ref(rtdb), updates);
+    // Real-time telemetry -> Local DB ONLY (Firebase is reserved for Auth, Control, and History)
+    shadowApplyLiveUpdates(updates);
 
     return {
       resolvedTxId,
@@ -1108,6 +1054,8 @@ export async function getChargerLiveState(chargePointId) {
     const cached = _chargerInfoCache.get(cacheKey);
     const hasFreshCache = cached && (Date.now() - cached.fetchedAt) < CHARGER_INFO_TTL_MS;
 
+    const localLive = getLocalDbSnapshot().live?.[cacheKey] || null;
+
     const [chargerInfo, liveSnap] = await Promise.all([
       hasFreshCache
         ? Promise.resolve(cached.data)
@@ -1118,10 +1066,10 @@ export async function getChargerLiveState(chargePointId) {
               return data;
             })
             .catch(() => cached?.data || {}),
-      get(ref(rtdb, livePath(chargePointId))),
+      localLive ? Promise.resolve(null) : get(ref(rtdb, livePath(chargePointId))).catch(() => null),
     ]);
 
-    const live = liveSnap.exists() ? liveSnap.val() : {};
+    const live = localLive || (liveSnap && liveSnap.exists() ? liveSnap.val() : {});
 
     const activeTxMap = live.activeTx || {};
     const chargerTariff = Number(chargerInfo.tariffRate || live.tariffRate || 125);

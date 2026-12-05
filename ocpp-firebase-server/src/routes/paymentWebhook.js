@@ -980,11 +980,8 @@ function resolveChargerImages(modelStr, isConnectedA, isConnectedB) {
  */
 apiRouter.get("/chargers", async (_req, res) => {
   try {
-    const [chargersSnap, allLiveSnap] = await Promise.all([
-      getDocs(collection(db, "chargers")),
-      get(ref(rtdb, "live")).catch(() => null),
-    ]);
-    const allLive = allLiveSnap && allLiveSnap.exists() ? allLiveSnap.val() || {} : {};
+    const chargersSnap = await getDocs(collection(db, "chargers"));
+    const allLive = getLocalDbSnapshot().live || {};
     const ocppConnected = ocppServer.getConnectedChargers();
 
     const validDocs = chargersSnap.docs.filter(
