@@ -36,6 +36,11 @@ app.get(["/delete-account", "/account-deletion"], (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "delete-account.html"));
 });
 
+// Firebase-Console-style Local Realtime DB Viewer
+app.get("/local-db", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "local-db.html"));
+});
+
 // HTTPS OAuth Callback Bounce for Mobile Apps (Google OAuth 2.0 compliant)
 app.get("/auth/google-callback", (_req, res) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");

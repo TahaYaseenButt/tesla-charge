@@ -11,6 +11,23 @@ import { getKarachiIso, getKarachiDateString, getClockStatus, syncTrueInternetTi
 export const apiRouter = express.Router();
 
 /**
+ * GET /api/system/local-db
+ * Returns live RAM + disk snapshot of Local DB for the Firebase-Console-style viewer
+ */
+apiRouter.get("/system/local-db", (_req, res) => {
+  try {
+    const snap = getLocalDbSnapshot();
+    res.json({
+      success: true,
+      serverTime: getKarachiIso(),
+      ...snap,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
  * GET /api/system/db-compare
  * Side-by-side parity check between Local DB (RAM + disk) and Firebase (Firestore + RTDB)
  */

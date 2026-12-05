@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Realtime Database — Tesla Charge</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #111827;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --key: #7dd3fc;
+      --str: #86efac;
+      --num: #fbbf24;
+      --bool: #c084fc;
+      --null: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .brand .sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .live-pill.paused {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 1.5s infinite;
+    }
+    .live-pill.paused .dot {
+      background: var(--amber);
+      animation: none;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); color: #fff; }
+    a.btn-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+    a.btn-link:hover { color: #fff; border-color: var(--accent); }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      padding: 14px 20px 0;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-size: 18px; font-weight: 700; margin-top: 3px; }
+
+    .container {
+      max-width: 1400px;
+      margin: 14px auto 40px;
+      padding: 0 20px;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .tab {
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .search-input {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      min-width: 260px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+
+    .console-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .console-path {
+      background: #0b1220;
+      border-bottom: 1px solid var(--border);
+      padding: 9px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tree-wrap {
+      padding: 14px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.65;
+      overflow-x: auto;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .node-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      transition: background 0.6s ease;
+    }
+    .node-row:hover { background: rgba(148, 163, 184, 0.08); }
+    .node-row.flash-change { background: rgba(245, 158, 11, 0.32) !important; }
+    .node-row.flash-new { background: rgba(34, 197, 94, 0.30) !important; }
+    .toggle {
+      display: inline-block;
+      width: 14px;
+      text-align: center;
+      cursor: pointer;
+      color: var(--muted);
+      user-select: none;
+      font-size: 11px;
+    }
+    .toggle:hover { color: #fff; }
+    .key { color: var(--key); cursor: pointer; }
+    .colon { color: var(--muted); }
+    .val-str { color: var(--str); }
+    .val-num { color: var(--num); }
+    .val-bool { color: var(--bool); }
+    .val-null { color: var(--null); font-style: italic; }
+    .meta-count { color: var(--muted); font-size: 11px; margin-left: 4px; }
+    .children {
+      margin-left: 18px;
+      border-left: 1px dashed rgba(148, 163, 184, 0.22);
+      padding-left: 8px;
+    }
+    .hidden { display: none !important; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #0b1220;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      position: sticky;
+      top: 0;
+    }
+    tr:hover td { background: rgba(148, 163, 184, 0.06); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-ok { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+    .badge-warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    .badge-err { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+    pre.json-pre {
+      margin: 0;
+      padding: 14px;
+      font-size: 12px;
+      overflow-x: auto;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">DB</div>
+      <div>
+        <h1>Local Realtime Database</h1>
+        <div class="sub">tesla-charge.online &bull; Live RAM + Disk Snapshot Console</div>
+      </div>
+    </div>
+    <div class="controls">
+      <div id="livePill" class="live-pill"><span class="dot"></span><span id="liveText">LIVE (2s)</span></div>
+      <button id="toggleLiveBtn">Pause</button>
+      <button id="refreshBtn">Refresh Now</button>
+      <a class="btn-link" href="/">Admin Portal</a>
+    </div>
+  </header>
+
+  <div class="stats-bar">
+    <div class="stat-card"><div class="stat-label">Live Chargers</div><div class="stat-val" id="statLiveChargers">--</div></div>
+    <div class="stat-card"><div class="stat-label">Transactions</div><div class="stat-val" id="statTxCount">--</div></div>
+    <div class="stat-card"><div class="stat-label">Live Writes</div><div class="stat-val" id="statLiveWrites">--</div></div>
+    <div class="stat-card"><div class="stat-label">Disk Footprint</div><div class="stat-val" id="statDisk">--</div></div>
+    <div class="stat-card"><div class="stat-label">Last Updated (PKT)</div><div class="stat-val" style="font-size:14px;" id="statUpdated">--</div></div>
+  </div>
+
+  <div class="container">
+    <div class="tabs">
+      <div class="tab active" data-tab="tree">Realtime Data (RTDB Tree)</div>
+      <div class="tab" data-tab="tx">Transactions Ledger</div>
+      <div class="tab" data-tab="parity">Firebase Parity Check</div>
+    </div>
+
+    <!-- TAB 1: REALTIME TREE -->
+    <div id="tab-tree">
+      <div class="toolbar">
+        <input id="treeSearch" class="search-input" type="text" placeholder="Filter keys or values (e.g. charger1, Charging, powerKw)..." />
+        <div style="display:flex;gap:8px;">
+          <button id="expandLiveBtn">Expand live/</button>
+          <button id="expandAllBtn">Expand All</button>
+          <button id="collapseAllBtn">Collapse All</button>
+        </div>
+      </div>
+      <div class="console-box">
+        <div class="console-path">
+          <span id="selectedPath">local-db / live</span>
+          <span style="font-size:11px;">Yellow flash = value updated &bull; Green flash = new key</span>
+        </div>
+        <div id="treeContainer" class="tree-wrap">Loading local database...</div>
+      </div>
+    </div>
+
+    <!-- TAB 2: TRANSACTIONS TABLE -->
+    <div id="tab-tx" class="hidden">
+      <div class="toolbar">
+        <input id="txSearch" class="search-input" type="text" placeholder="Search by charger, txId, status, or reason..." />
+        <span id="txSummary" style="font-size:12px;color:var(--muted);"></span>
+      </div>
+      <div class="console-box" style="max-height:70vh;overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Tx ID</th>
+              <th>Charger</th>
+              <th>Conn</th>
+              <th>Start (PKT)</th>
+              <th>Energy (kWh)</th>
+              <th>Cost (PKR)</th>
+              <th>Status</th>
+              <th>Stop Reason</th>
+            </tr>
+          </thead>
+          <tbody id="txTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: PARITY -->
+    <div id="tab-parity" class="hidden">
+      <div class="toolbar">
+        <div id="parityBadge">Checking parity with Firebase...</div>
+        <button id="runParityBtn">Re-run Firebase Parity Check</button>
+      </div>
+      <div class="console-box">
+        <pre id="parityJson" class="json-pre">Loading /api/system/db-compare ...</pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let paused = false;
+    let pollTimer = null;
+    let lastSnapshot = null;
+    let prevFlatMap = new Map();
+    const expandedPaths = new Set(["root", "root.live"]);
+    let activeTab = "tree";
+
+    function flattenValues(obj, prefix = "root", out = new Map()) {
+      if (obj === null || typeof obj !== "object") {
+        out.set(prefix, JSON.stringify(obj));
+        return out;
+      }
+      for (const [k, v] of Object.entries(obj)) {
+        const p = `${prefix}.${k}`;
+        if (v !== null && typeof v === "object") {
+          flattenValues(v, p, out);
+        } else {
+          out.set(p, JSON.stringify(v));
+        }
+      }
+      return out;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function formatPrimitive(v) {
+      if (v === null || v === undefined) return `<span class="val-null">null</span>`;
+      if (typeof v === "string") return `<span class="val-str">"${escapeHtml(v)}"</span>`;
+      if (typeof v === "number") return `<span class="val-num">${v}</span>`;
+      if (typeof v === "boolean") return `<span class="val-bool">${v}</span>`;
+      return escapeHtml(String(v));
+    }
+
+    function matchesFilter(key, val, q) {
+      if (!q) return true;
+      if (String(key).toLowerCase().includes(q)) return true;
+      if (val === null || typeof val !== "object") {
+        return String(val).toLowerCase().includes(q);
+      }
+      return Object.entries(val).some(([ck, cv]) => matchesFilter(ck, cv, q));
+    }
+
+    function renderNode(key, val, path, changedSet, newSet, filterQ) {
+      if (filterQ && !matchesFilter(key, val, filterQ)) return "";
+      const isObj = val !== null && typeof val === "object";
+      const isExpanded = filterQ ? true : expandedPaths.has(path);
+      const flashClass = newSet.has(path) ? "flash-new" : changedSet.has(path) ? "flash-change" : "";
+
+      if (!isObj) {
+        return `
+          <div class="node-row ${flashClass}" data-path="${escapeHtml(path)}">
+            <span class="toggle"></span>
+            <span class="key" onclick="selectPath('${escapeHtml(path)}')">${escapeHtml(key)}</span>
+            <span class="colon">:</span>
+            ${formatPrimitive(val)}
+          </div>
+        `;
+      }
+
+      const entries = Object.entries(val);
+      const countLabel = Array.isArray(val) ? `[${entries.length}]` : `{${entries.length}}`;
+      const arrow = isExpanded ? "▼" : "▶";
+      let childrenHtml = "";
+      if (isExpanded) {
+        childrenHtml = `<div class="children">${entries
+          .map(([ck, cv]) => renderNode(ck, cv, `${path}.${ck}`, changedSet, newSet, filterQ))
+          .join("")}</div>`;
+      }
+
+      return `
+        <div>
+          <div class="node-row ${flashClass}" data-path="${escapeHtml(path)}">
+            <span class="toggle" onclick="togglePath('${escapeHtml(path)}')">${arrow}</span>
+            <span class="key" onclick="togglePath('${escapeHtml(path)}')">${escapeHtml(key)}</span>
+            <span class="meta-count">${countLabel}</span>
+          </div>
+          ${childrenHtml}
+        </div>
+      `;
+    }
+
+    window.togglePath = function (path) {
+      if (expandedPaths.has(path)) expandedPaths.delete(path);
+      else expandedPaths.add(path);
+      selectPath(path);
+      if (lastSnapshot) renderTree(lastSnapshot, new Set(), new Set());
+    };
+
+    window.selectPath = function (path) {
+      document.getElementById("selectedPath").textContent = path.replace(/^root\.?/, "local-db / ").replace(/\./g, " / ");
+    };
+
+    function collectPaths(obj, prefix = "root", maxDepth = 99, depth = 0) {
+      if (depth > maxDepth || obj === null || typeof obj !== "object") return;
+      expandedPaths.add(prefix);
+      for (const [k, v] of Object.entries(obj)) {
+        if (v !== null && typeof v === "object") {
+          collectPaths(v, `${prefix}.${k}`, maxDepth, depth + 1);
+        }
+      }
+    }
+
+    function renderTree(snap, changedSet, newSet) {
+      const q = document.getElementById("treeSearch").value.trim().toLowerCase();
+      const rootObj = {
+        live: snap.live || {},
+        chargers: snap.chargers || {},
+        transactions_count: Object.keys(snap.transactions || {}).length,
+      };
+      const html = Object.entries(rootObj)
+        .map(([k, v]) => renderNode(k, v, `root.${k}`, changedSet, newSet, q))
+        .join("");
+      document.getElementById("treeContainer").innerHTML = html || `<div style="color:var(--muted);">No matching keys found.</div>`;
+    }
+
+    function renderTransactions(snap) {
+      const q = document.getElementById("txSearch").value.trim().toLowerCase();
+      const list = Object.values(snap.transactions || {}).sort((a, b) => {
+        const ta = new Date(a.startTime || a.createdAt || 0).getTime();
+        const tb = new Date(b.startTime || b.createdAt || 0).getTime();
+        return tb - ta;
+      });
+      const filtered = q
+        ? list.filter((t) =>
+            [t.id, t.transactionId, t.chargePointId, t.status, t.stopReason].some((f) =>
+              String(f || "").toLowerCase().includes(q)
+            )
+          )
+        : list;
+
+      document.getElementById("txSummary").textContent = `Showing ${filtered.length} of ${list.length} transactions`;
+      document.getElementById("txTableBody").innerHTML = filtered
+        .slice(0, 300)
+        .map((t) => {
+          const kwh = Number(t.energyDeliveredKwh || (t.energyDeliveredWh ? t.energyDeliveredWh / 1000 : 0)).toFixed(2);
+          const cost = Math.round(Number(t.totalCost || 0));
+          const st = t.status || "Completed";
+          const badgeCls = st === "Active" ? "badge-warn" : "badge-ok";
+          return `
+            <tr>
+              <td><code>${escapeHtml(t.transactionId || t.id || "--")}</code></td>
+              <td><strong>${escapeHtml(t.chargePointId || "--")}</strong></td>
+              <td>${escapeHtml(t.connectorId || 1)}</td>
+              <td style="font-size:12px;color:var(--muted);">${escapeHtml(String(t.startTime || "--").replace("T", " ").slice(0, 19))}</td>
+              <td>${kwh}</td>
+              <td>${cost.toLocaleString()}</td>
+              <td><span class="badge ${badgeCls}">${escapeHtml(st)}</span></td>
+              <td style="font-size:12px;color:var(--muted);">${escapeHtml(t.stopReason || "--")}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    async function fetchSnapshot() {
+      try {
+        const res = await fetch("/api/system/local-db");
+        const data = await res.json();
+        if (!data.success) return;
+
+        const rootObj = { live: data.live || {}, chargers: data.chargers || {} };
+        const nextFlat = flattenValues(rootObj, "root");
+        const changedSet = new Set();
+        const newSet = new Set();
+
+        if (prevFlatMap.size > 0) {
+          for (const [p, v] of nextFlat.entries()) {
+            if (!prevFlatMap.has(p)) {
+              newSet.add(p);
+            } else if (prevFlatMap.get(p) !== v) {
+              changedSet.add(p);
+            }
+          }
+        }
+        prevFlatMap = nextFlat;
+
+        // Auto-expand live chargers on first load
+        if (!lastSnapshot && data.live) {
+          for (const cid of Object.keys(data.live)) {
+            expandedPaths.add(`root.live.${cid}`);
+            expandedPaths.add(`root.live.${cid}.connectors`);
+          }
+        }
+        lastSnapshot = data;
+
+        const st = data.stats || {};
+        document.getElementById("statLiveChargers").textContent = Object.keys(data.live || {}).length;
+        document.getElementById("statTxCount").textContent = Object.keys(data.transactions || {}).length;
+        document.getElementById("statLiveWrites").textContent = (st.liveWrites || 0).toLocaleString();
+        document.getElementById("statDisk").textContent = `${st.liveFileKB || 0} KB + ${st.ledgerFileKB || 0} KB`;
+        document.getElementById("statUpdated").textContent = String(data.serverTime || "").replace("T", " ").slice(0, 19);
+
+        if (activeTab === "tree") renderTree(data, changedSet, newSet);
+        if (activeTab === "tx") renderTransactions(data);
+      } catch (err) {
+        console.error("Failed to fetch local-db:", err);
+      }
+    }
+
+    async function fetchParity() {
+      const badgeEl = document.getElementById("parityBadge");
+      const preEl = document.getElementById("parityJson");
+      badgeEl.innerHTML = `<span class="badge badge-warn">Running comparison...</span>`;
+      try {
+        const res = await fetch("/api/system/db-compare");
+        const data = await res.json();
+        if (data.parityOk) {
+          badgeEl.innerHTML = `<span class="badge badge-ok">PARITY OK — 0 Anomalies</span>`;
+        } else {
+          badgeEl.innerHTML = `<span class="badge badge-err">ANOMALIES DETECTED (${(data.anomalies || []).length})</span>`;
+        }
+        preEl.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        badgeEl.innerHTML = `<span class="badge badge-err">Error: ${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    document.querySelectorAll(".tab").forEach((el) => {
+      el.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        el.classList.add("active");
+        activeTab = el.dataset.tab;
+        ["tree", "tx", "parity"].forEach((id) => {
+          document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== activeTab);
+        });
+        if (activeTab === "tree" && lastSnapshot) renderTree(lastSnapshot, new Set(), new Set());
+        if (activeTab === "tx" && lastSnapshot) renderTransactions(lastSnapshot);
+        if (activeTab === "parity") fetchParity();
+      });
+    });
+
+    document.getElementById("toggleLiveBtn").addEventListener("click", () => {
+      paused = !paused;
+      const pill = document.getElementById("livePill");
+      const btn = document.getElementById("toggleLiveBtn");
+      pill.classList.toggle("paused", paused);
+      document.getElementById("liveText").textContent = paused ? "PAUSED" : "LIVE (2s)";
+      btn.textContent = paused ? "Resume" : "Pause";
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      fetchSnapshot();
+      if (activeTab === "parity") fetchParity();
+    });
+    document.getElementById("runParityBtn").addEventListener("click", fetchParity);
+    document.getElementById("treeSearch").addEventListener("input", () => {
+      if (lastSnapshot) renderTree(lastSnapshot, new Set(), new Set());
+    });
+    document.getElementById("txSearch").addEventListener("input", () => {
+      if (lastSnapshot) renderTransactions(lastSnapshot);
+    });
+    document.getElementById("expandLiveBtn").addEventListener("click", () => {
+      if (!lastSnapshot) return;
+      collectPaths(lastSnapshot.live || {}, "root.live", 5);
+      renderTree(lastSnapshot, new Set(), new Set());
+    });
+    document.getElementById("expandAllBtn").addEventListener("click", () => {
+      if (!lastSnapshot) return;
+      collectPaths({ live: lastSnapshot.live || {}, chargers: lastSnapshot.chargers || {} }, "root", 8);
+      renderTree(lastSnapshot, new Set(), new Set());
+    });
+    document.getElementById("collapseAllBtn").addEventListener("click", () => {
+      expandedPaths.clear();
+      expandedPaths.add("root");
+      if (lastSnapshot) renderTree(lastSnapshot, new Set(), new Set());
+    });
+
+    fetchSnapshot();
+    pollTimer = setInterval(() => {
+      if (!paused) fetchSnapshot();
+    }, 2000);
+  </script>
+</body>
+</html>
