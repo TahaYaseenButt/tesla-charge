@@ -1,6 +1,6 @@
 import { WebSocketServer } from "ws";
 import { actionHandlers } from "./actionHandlers.js";
-import { saveChargerOffline, saveChargerHeartbeat } from "../services/firebaseSync.js";
+import { saveChargerOffline, saveChargerHeartbeat, getChargerLiveState } from "../services/firebaseSync.js";
 import { getKarachiIso, getKarachiTimeString } from "../utils/time.js";
 import crypto from "crypto";
 
@@ -52,6 +52,30 @@ export class OCPPServer {
         return Array.from(protocols)[0] || "ocpp1.6";
       },
     });
+
+    // Active-session MeterValues watchdog: every 20s, poll chargers whose Charging connector
+    // hasn't reported fresh telemetry in >18s (e.g., offline-started sessions with transactionId=0)
+    if (!this._meterPollInterval) {
+      this._meterPollInterval = setInterval(async () => {
+        for (const [id, conn] of this.connections.entries()) {
+          if (!conn?.ws || conn.ws.readyState !== 1) continue;
+          try {
+            const live = await getChargerLiveState(id);
+            const connectors = Array.isArray(live?.connectors) ? live.connectors : [];
+            for (const c of connectors) {
+              const cid = Number(c?.connectorId);
+              if (!cid || cid < 1) continue;
+              if (c.status === "Charging") {
+                const updatedMs = c.telemetry?.updatedAt ? new Date(c.telemetry.updatedAt).getTime() : 0;
+                if (!updatedMs || Date.now() - updatedMs > 18000) {
+                  this.triggerMessage(id, "MeterValues", cid).catch(() => {});
+                }
+              }
+            }
+          } catch (_e) {}
+        }
+      }, 20000);
+    }
 
     // Handle WebSocket upgrade
     httpServer.on("upgrade", (request, socket, head) => {
