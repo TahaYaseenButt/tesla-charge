@@ -466,22 +466,7 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
 
     // If NO active charging session is found, this is a periodic idle/clock-aligned meter value
     if (!resolvedTxId) {
-      // Dual-write telemetry only — do NOT set status to Charging, do NOT create activeTx
-      try {
-        const connDocRef = doc(db, "chargers", chargePointId, "connectors", String(targetConnId));
-        await setDoc(
-          connDocRef,
-          {
-            telemetry: {
-              ...telemetry,
-              updatedAt: nowIso(),
-            },
-            updatedAt: nowIso(),
-          },
-          { merge: true }
-        );
-      } catch (_fsErr) {}
-
+      // Write idle telemetry to RTDB only (saves Firestore daily write quota)
       await update(ref(rtdb), updates);
       return;
     }
@@ -582,52 +567,60 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
       }
     }
 
-    // Live update to Firestore transaction record so energy & cost are always accurate
-    try {
-      const txUpdates = {
-        energyDeliveredKwh: sessionEnergyKwh,
-        energyDeliveredWh: sessionEnergyWh,
-        cost: liveCost,
-        currentPowerKw: telemetry.powerKw || 0,
-        currentEnergyWh: telemetry.energyWh || (telemetry.energyKwh ? Math.round(telemetry.energyKwh * 1000) : 0),
-        lastTelemetryAt: nowIso(),
-      };
-      if (typeof telemetry.soc === 'number' && telemetry.soc > 0) {
-        txUpdates.socCurrent = telemetry.soc;
-        if (capturedStartSoc !== null) {
-          txUpdates.socStart = capturedStartSoc;
-        }
-      }
-      await updateDoc(doc(db, "transactions", String(resolvedTxId)), txUpdates);
-    } catch (_e) {}
+    // Throttle Firestore live telemetry writes to once every 60s per connector (RTDB still updates every 5s!)
+    const fsThrottleKey = `${chargePointId}:${targetConnId}`;
+    const lastFsWrite = _lastFsMeterWrite.get(fsThrottleKey) || 0;
+    const shouldWriteFs = Date.now() - lastFsWrite >= 60000 || capturedStartSoc !== null;
 
-    // Dual-write telemetry to Firestore connector (without overwriting connector status)
-    try {
-      const connDocRef = doc(db, "chargers", chargePointId, "connectors", String(targetConnId));
-      await setDoc(
-        connDocRef,
-        {
-          telemetry: {
-            ...telemetry,
-            energyKwh: sessionEnergyKwh > 0 ? sessionEnergyKwh : (telemetry.energyKwh || 0),
+    if (shouldWriteFs) {
+      _lastFsMeterWrite.set(fsThrottleKey, Date.now());
+      // Live update to Firestore transaction record so energy & cost are always accurate
+      try {
+        const txUpdates = {
+          energyDeliveredKwh: sessionEnergyKwh,
+          energyDeliveredWh: sessionEnergyWh,
+          cost: liveCost,
+          currentPowerKw: telemetry.powerKw || 0,
+          currentEnergyWh: telemetry.energyWh || (telemetry.energyKwh ? Math.round(telemetry.energyKwh * 1000) : 0),
+          lastTelemetryAt: nowIso(),
+        };
+        if (typeof telemetry.soc === 'number' && telemetry.soc > 0) {
+          txUpdates.socCurrent = telemetry.soc;
+          if (capturedStartSoc !== null) {
+            txUpdates.socStart = capturedStartSoc;
+          }
+        }
+        await updateDoc(doc(db, "transactions", String(resolvedTxId)), txUpdates);
+      } catch (_e) {}
+
+      // Dual-write telemetry to Firestore connector (without overwriting connector status)
+      try {
+        const connDocRef = doc(db, "chargers", chargePointId, "connectors", String(targetConnId));
+        await setDoc(
+          connDocRef,
+          {
+            telemetry: {
+              ...telemetry,
+              energyKwh: sessionEnergyKwh > 0 ? sessionEnergyKwh : (telemetry.energyKwh || 0),
+              updatedAt: nowIso(),
+            },
+            activeTx: {
+              transactionId: resolvedTxId,
+              status: sessionStatus,
+              meterStart: mStart,
+              currentPowerKw: telemetry.powerKw || 0,
+              currentEnergyWh: telemetry.energyWh || 0,
+              energyDeliveredKwh: sessionEnergyKwh,
+              energyDeliveredWh: sessionEnergyWh,
+              cost: liveCost,
+              updatedAt: nowIso(),
+            },
             updatedAt: nowIso(),
           },
-          activeTx: {
-            transactionId: resolvedTxId,
-            status: sessionStatus,
-            meterStart: mStart,
-            currentPowerKw: telemetry.powerKw || 0,
-            currentEnergyWh: telemetry.energyWh || 0,
-            energyDeliveredKwh: sessionEnergyKwh,
-            energyDeliveredWh: sessionEnergyWh,
-            cost: liveCost,
-            updatedAt: nowIso(),
-          },
-          updatedAt: nowIso(),
-        },
-        { merge: true }
-      );
-    } catch (_fsErr) {}
+          { merge: true }
+        );
+      } catch (_fsErr) {}
+    }
 
     // Single atomic multi-path write to RTDB
     await update(ref(rtdb), updates);
@@ -1053,14 +1046,29 @@ export async function updateTransactionPayment(transactionId, paymentStatus = "P
  * Full live state of a charger.
  * Hardware/setup info from Firestore (1 read), everything live from RTDB.
  */
+const _lastFsMeterWrite = new Map();
+const _chargerInfoCache = new Map();
+const CHARGER_INFO_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
 export async function getChargerLiveState(chargePointId) {
   try {
-    const [chargerSnap, liveSnap] = await Promise.all([
-      getDoc(doc(db, "chargers", chargePointId)),
+    const cacheKey = String(chargePointId || "").toLowerCase();
+    const cached = _chargerInfoCache.get(cacheKey);
+    const hasFreshCache = cached && (Date.now() - cached.fetchedAt) < CHARGER_INFO_TTL_MS;
+
+    const [chargerInfo, liveSnap] = await Promise.all([
+      hasFreshCache
+        ? Promise.resolve(cached.data)
+        : getDoc(doc(db, "chargers", chargePointId))
+            .then((snap) => {
+              const data = snap.exists() ? snap.data() : {};
+              _chargerInfoCache.set(cacheKey, { data, fetchedAt: Date.now() });
+              return data;
+            })
+            .catch(() => cached?.data || {}),
       get(ref(rtdb, livePath(chargePointId))),
     ]);
 
-    const chargerInfo = chargerSnap.exists() ? chargerSnap.data() : {};
     const live = liveSnap.exists() ? liveSnap.val() : {};
 
     const activeTxMap = live.activeTx || {};

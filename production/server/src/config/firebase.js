@@ -6,13 +6,13 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const firebaseConfig = {
-  apiKey: process.env.FIREBASE_API_KEY || "AIzaSyBkc0CoqaW1Mg5hLl7kpXU3TAURebEWpcg",
-  authDomain: process.env.FIREBASE_AUTH_DOMAIN || "fir-85543.firebaseapp.com",
-  projectId: process.env.FIREBASE_PROJECT_ID || "fir-85543",
-  storageBucket: process.env.FIREBASE_STORAGE_BUCKET || "fir-85543.firebasestorage.app",
-  messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || "572566245138",
-  appId: process.env.FIREBASE_APP_ID || "1:572566245138:web:4ba404d2c1ac8788582dcb",
-  databaseURL: process.env.FIREBASE_DATABASE_URL || "https://fir-85543-default-rtdb.firebaseio.com",
+  apiKey: "AIzaSyARbSVZBpC4pb9odExegsdRVsUG9bE0jYo",
+  authDomain: "tesla-charge-4a6e7.firebaseapp.com",
+  projectId: "tesla-charge-4a6e7",
+  storageBucket: "tesla-charge-4a6e7.firebasestorage.app",
+  messagingSenderId: "797990386202",
+  appId: "1:797990386202:web:40e25a1ffe8145a5d6afa3",
+  databaseURL: "https://tesla-charge-4a6e7-default-rtdb.firebaseio.com",
 };
 
 export const app = initializeApp(firebaseConfig);
