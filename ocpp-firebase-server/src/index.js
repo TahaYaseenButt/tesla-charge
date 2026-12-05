@@ -36,6 +36,47 @@ app.get(["/delete-account", "/account-deletion"], (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "delete-account.html"));
 });
 
+// HTTPS OAuth Callback Bounce for Mobile Apps (Google OAuth 2.0 compliant)
+app.get("/auth/google-callback", (_req, res) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Signing in to Tesla Charge...</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #fff; color: #111; }
+    .box { text-align: center; padding: 24px; }
+    a { display: inline-block; margin-top: 16px; padding: 12px 24px; background: #111; color: #fff; border-radius: 10px; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h3>Returning to Tesla Charge...</h3>
+    <p style="color:#666;font-size:14px;">Completing Google sign-in</p>
+    <a id="open-app" href="teslacharge://login">Open Tesla Charge</a>
+  </div>
+  <script>
+    (function () {
+      var hash = window.location.hash || "";
+      var search = window.location.search || "";
+      var params = new URLSearchParams(hash.replace(/^#/, "") || search.replace(/^\\?/, ""));
+      var state = params.get("state") || "";
+      var base = "teslacharge://login";
+      if (state && (state.indexOf("teslacharge://") === 0 || state.indexOf("exp://") === 0)) {
+        base = state;
+      }
+      var target = base + (hash || search);
+      var link = document.getElementById("open-app");
+      if (link) link.href = target;
+      window.location.replace(target);
+    })();
+  </script>
+</body>
+</html>`);
+});
+
 // Redirect legacy separate pages to the unified Admin Portal
 app.get(["/om", "/diagnostics", "/logs", "/monitor"], (_req, res) => {
   res.redirect("/");
