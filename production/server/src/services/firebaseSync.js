@@ -1025,13 +1025,40 @@ export async function getChargerLiveState(chargePointId) {
     const activeTxMap = live.activeTx || {};
     const activeTransaction = Object.values(activeTxMap)[0] || null;
 
+    // Normalize connectors (RTDB returns integer-keyed objects as arrays without connectorId)
+    const rawConnectors = live.connectors || {};
+    const normalizedConnectors = [];
+    if (Array.isArray(rawConnectors)) {
+      rawConnectors.forEach((conn, idx) => {
+        if (!conn || typeof conn !== "object") return;
+        const cid = Number(conn.connectorId ?? idx);
+        normalizedConnectors.push({
+          ...conn,
+          connectorId: cid,
+          id: cid,
+          activeTx: conn.activeTx || activeTxMap[String(cid)] || null,
+        });
+      });
+    } else if (typeof rawConnectors === "object") {
+      Object.entries(rawConnectors).forEach(([key, conn]) => {
+        if (!conn || typeof conn !== "object") return;
+        const cid = Number(conn.connectorId ?? key);
+        normalizedConnectors.push({
+          ...conn,
+          connectorId: cid,
+          id: cid,
+          activeTx: conn.activeTx || activeTxMap[String(cid)] || null,
+        });
+      });
+    }
+
     return {
       charger: {
         ...chargerInfo,
         status: live.status || "Offline",
         lastHeartbeat: live.lastHeartbeat || chargerInfo.lastHeartbeat || null,
       },
-      connectors: live.connectors || {},
+      connectors: normalizedConnectors,
       activeTransaction,
       activeTransactions: activeTxMap,
       lastCompletedTx: live.lastCompletedTx || null,
