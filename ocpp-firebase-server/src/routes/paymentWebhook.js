@@ -440,9 +440,9 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
 
       let result = await ocppServer.remoteStopTransaction(exactId, targetTxId);
       if (result?.status === "Rejected") {
-        const telSnap = await get(ref(rtdb, `live/${safeKey(safeId)}/connectors/${connId}/telemetry`)).catch(() => null);
-        const tel = telSnap?.exists() ? telSnap.val() : {};
-        const isStillPowering = (tel.powerKw || 0) > 0.5 || (tel.current || 0) > 1.0;
+        const localTel = getLocalDbSnapshot().live?.[safeId]?.connectors?.[String(connId)]?.telemetry || null;
+        const tel = localTel || ((await get(ref(rtdb, `live/${safeKey(safeId)}/connectors/${connId}/telemetry`)).catch(() => null))?.val() || {});
+        const isStillPowering = (tel.powerKw || 0) > 0.5 || (tel.current || tel.currentL1 || 0) > 1.0;
         if (!isStillPowering) {
           result = { status: "Accepted", note: "Session already ended locally" };
         } else {
@@ -509,9 +509,9 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
         },
       };
       const result = await ocppServer.sendCall(exactId, "SetChargingProfile", defaultProfilePayload);
-      if (result?.status === "Rejected") {
+      if (result?.status && result.status !== "Accepted") {
         const label = rateUnit === "W" ? `${Math.round(scheduleLimit / 1000)} kW` : `${scheduleLimit} A`;
-        return res.status(400).json({ success: false, error: `Charger rejected ${label} limit.`, result });
+        return res.status(400).json({ success: false, error: `Charger returned ${result.status} for ${label} limit.`, result });
       }
 
       // 2. If a session is currently active on this gun, also apply TxProfile immediately to the running transaction
@@ -551,15 +551,19 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
           .catch(() => {});
       }
 
-      // Persist selected per-gun power limit in RTDB so mobile app reflects it across reloads
+      // Persist selected per-gun power limit in Local DB + RTDB so mobile app reflects it immediately across reloads
       try {
-        await update(ref(rtdb, `live/${safeKey(safeId)}/powerLimits/${connId}`), {
+        const limitObj = {
           unit: rateUnit,
           limit: scheduleLimit,
           limitKw: rateUnit === "W" ? Number((scheduleLimit / 1000).toFixed(1)) : null,
           limitAmps: rateUnit === "A" ? scheduleLimit : null,
           updatedAt: getKarachiIso(),
+        };
+        shadowApplyLiveUpdates({
+          [`live/${safeKey(safeId)}/powerLimits/${connId}`]: limitObj,
         });
+        await update(ref(rtdb, `live/${safeKey(safeId)}/powerLimits/${connId}`), limitObj);
       } catch (_e) {}
 
       return res.json({

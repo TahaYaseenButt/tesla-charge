@@ -137,7 +137,10 @@ export function saveLocalServerTransaction(tx) {
     if (fs.existsSync(LOCAL_DATA_FILE)) {
       try {
         existing = JSON.parse(fs.readFileSync(LOCAL_DATA_FILE, "utf8"));
-      } catch (_e) {
+        if (!Array.isArray(existing)) existing = [];
+      } catch (parseErr) {
+        console.error("[LocalStorage Error] Corrupted transactions.json, backing up:", parseErr.message);
+        try { fs.copyFileSync(LOCAL_DATA_FILE, `${LOCAL_DATA_FILE}.corrupt.${Date.now()}`); } catch (_e) {}
         existing = [];
       }
     }
@@ -148,7 +151,9 @@ export function saveLocalServerTransaction(tx) {
     } else {
       existing.unshift(tx);
     }
-    fs.writeFileSync(LOCAL_DATA_FILE, JSON.stringify(existing, null, 2), "utf8");
+    const tmpFile = `${LOCAL_DATA_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(existing, null, 2), "utf8");
+    fs.renameSync(tmpFile, LOCAL_DATA_FILE);
     console.log(`[LocalStorage] Saved session #${txId} to data/transactions.json`);
   } catch (err) {
     console.error("[LocalStorage Error] saveLocalServerTransaction:", err.message);
@@ -291,9 +296,12 @@ export async function saveChargerOffline(chargePointId) {
     const timer = setTimeout(async () => {
       offlinePowerLossTimers.delete(cleanId);
       try {
-        const liveSnap = await get(ref(rtdb, livePath(chargePointId)));
-        if (!liveSnap.exists()) return;
-        const liveVal = liveSnap.val() || {};
+        let liveVal = getLocalDbSnapshot().live?.[cleanId] || null;
+        if (!liveVal) {
+          const liveSnap = await get(ref(rtdb, livePath(chargePointId)));
+          if (liveSnap.exists()) liveVal = liveSnap.val() || {};
+        }
+        if (!liveVal) return;
         // If charger came back online within the grace period, do nothing
         if (liveVal.status === "Online") return;
 
@@ -817,6 +825,15 @@ export async function saveStartTransaction(transactionId, chargePointId, connect
  */
 async function findActiveTx(chargePointId, transactionId) {
   try {
+    const localLive = getLocalDbSnapshot().live?.[String(chargePointId || "").toLowerCase()];
+    const localAll = localLive?.activeTx || {};
+    for (const [connId, tx] of Object.entries(localAll)) {
+      if (tx && String(tx.transactionId) === String(transactionId)) {
+        return { connectorId: connId, tx };
+      }
+    }
+  } catch (_e) {}
+  try {
     const snap = await get(ref(rtdb, livePath(chargePointId, "activeTx")));
     if (!snap.exists()) return null;
     const all = snap.val() || {};
@@ -1163,7 +1180,7 @@ export async function getChargerLiveState(chargePointId) {
     };
   } catch (err) {
     console.error(`[Hybrid Error] getChargerLiveState:`, err.message);
-    return { charger: null, connectors: {}, activeTransaction: null, error: err.message };
+    return { charger: null, connectors: [], activeTransaction: null, error: err.message };
   }
 }
 

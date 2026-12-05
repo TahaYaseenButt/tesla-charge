@@ -40,6 +40,7 @@ export class OCPPServer {
   attach(httpServer) {
     this.wss = new WebSocketServer({
       noServer: true,
+      maxPayload: 1024 * 1024,
       handleProtocols: (protocols) => {
         // Tolerant OCPP subprotocol negotiation
         if (!protocols || protocols.size === 0) {
@@ -56,35 +57,43 @@ export class OCPPServer {
     // Active-session MeterValues watchdog: every 5s, poll chargers whose Charging connector
     // hasn't reported fresh telemetry in >4s so Home screen stays real-time on refresh
     if (!this._meterPollInterval) {
+      let polling = false;
       this._meterPollInterval = setInterval(async () => {
-        for (const [id, conn] of this.connections.entries()) {
-          if (!conn?.ws || conn.ws.readyState !== 1) continue;
-          try {
-            const live = await getChargerLiveState(id);
-            const connectors = Array.isArray(live?.connectors) ? live.connectors : [];
-            for (const c of connectors) {
-              const cid = Number(c?.connectorId);
-              if (!cid || cid < 1) continue;
-              if (c.status === "Charging") {
-                const updatedMs = c.telemetry?.updatedAt ? new Date(c.telemetry.updatedAt).getTime() : 0;
-                if (!updatedMs || Date.now() - updatedMs > 4000) {
-                  this.triggerMessage(id, "MeterValues", cid).catch(() => {});
-                }
-                const pKw = Number(c.telemetry?.powerKw || 0);
-                const curA = Number(c.telemetry?.currentL1 || c.telemetry?.current || 0);
-                if (pKw === 0 && curA === 0) {
-                  this.triggerMessage(id, "StatusNotification", cid).catch(() => {});
+        if (polling) return;
+        polling = true;
+        try {
+          for (const [id, conn] of this.connections.entries()) {
+            if (!conn?.ws || conn.ws.readyState !== 1) continue;
+            try {
+              const live = await getChargerLiveState(id);
+              const connectors = Array.isArray(live?.connectors) ? live.connectors : [];
+              for (const c of connectors) {
+                const cid = Number(c?.connectorId);
+                if (!cid || cid < 1) continue;
+                if (c.status === "Charging") {
+                  const updatedMs = c.telemetry?.updatedAt ? new Date(c.telemetry.updatedAt).getTime() : 0;
+                  if (!updatedMs || Date.now() - updatedMs > 4000) {
+                    this.triggerMessage(id, "MeterValues", cid).catch(() => {});
+                  }
+                  const pKw = Number(c.telemetry?.powerKw || 0);
+                  const curA = Number(c.telemetry?.currentL1 || c.telemetry?.current || 0);
+                  if (pKw === 0 && curA === 0) {
+                    this.triggerMessage(id, "StatusNotification", cid).catch(() => {});
+                  }
                 }
               }
-            }
-          } catch (_e) {}
+            } catch (_e) {}
+          }
+        } finally {
+          polling = false;
         }
       }, 5000);
     }
 
-    // Handle WebSocket upgrade
+    // Handle WebSocket upgrade (guarded against malformed URLs/requests)
     httpServer.on("upgrade", (request, socket, head) => {
-      const url = new URL(request.url, `http://${request.headers.host}`);
+      try {
+      const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
       const pathname = url.pathname;
 
       // Extract chargePointId from URL, query params, or hardware headers:
@@ -130,6 +139,10 @@ export class OCPPServer {
       this.wss.handleUpgrade(request, socket, head, (ws) => {
         this.wss.emit("connection", ws, request, chargePointId, clientIp);
       });
+      } catch (err) {
+        this.log(`[Upgrade Error] Rejecting malformed upgrade request: ${err.message}`);
+        try { socket.destroy(); } catch (_e) {}
+      }
     });
 
     this.wss.on("connection", (ws, request, chargePointId, clientIp) => {
@@ -231,27 +244,25 @@ export class OCPPServer {
       }, 150);
     }
 
-    ws.on("message", async (data) => {
+    ws.on("message", (data) => {
       connEntry.lastActivity = Date.now();
-      try {
+      connEntry.queue = (connEntry.queue || Promise.resolve()).then(async () => {
         const text = data.toString();
-        const parsed = JSON.parse(text);
-        await this.handleMessage(chargePointId, ws, parsed, text);
-      } catch (err) {
-        const rawText = data.toString();
-        const hexPreview = Buffer.isBuffer(data) ? data.toString("hex").slice(0, 200) : "";
-        const preview = rawText.slice(0, 300);
-        this.log(`[Raw/Non-JSON message from ${chargePointId}]: ${preview} | HEX: ${hexPreview}`);
+        let parsed;
         try {
-          const { ref, update } = await import("firebase/database");
-          const { rtdb } = await import("../config/firebase.js");
-          await update(ref(rtdb, `live/${chargePointId}`), {
-            lastRawMessage: preview,
-            lastRawHex: hexPreview,
-            lastRawAt: getKarachiIso(),
-          });
-        } catch (_e) {}
-      }
+          parsed = JSON.parse(text);
+        } catch (_parseErr) {
+          const hexPreview = Buffer.isBuffer(data) ? data.toString("hex").slice(0, 200) : "";
+          const preview = text.slice(0, 300);
+          this.log(`[Raw/Non-JSON message from ${chargePointId}]: ${preview} | HEX: ${hexPreview}`);
+          return;
+        }
+        try {
+          await this.handleMessage(chargePointId, ws, parsed, text);
+        } catch (err) {
+          this.log(`[${chargePointId}] Message handler error: ${err.message}`);
+        }
+      });
     });
 
     ws.on("close", (code, reason) => {
@@ -360,13 +371,17 @@ export class OCPPServer {
 
         // Send CALLRESULT [3, "<uniqueId>", { ... }]
         const response = [3, uniqueId, responsePayload];
-        ws.send(JSON.stringify(response));
+        if (ws.readyState === 1) {
+          try { ws.send(JSON.stringify(response)); } catch (_e) {}
+        }
         this.log(`-> [${chargePointId}] CALLRESULT for: ${action}`);
       } catch (err) {
         this.log(`[${chargePointId}] Error handling ${action}: ${err.message}`);
         // Send CALLERROR [4, "<uniqueId>", "<errorCode>", "<errorDesc>", {}]
         const errorResponse = [4, uniqueId, "InternalError", err.message, {}];
-        ws.send(JSON.stringify(errorResponse));
+        if (ws.readyState === 1) {
+          try { ws.send(JSON.stringify(errorResponse)); } catch (_e) {}
+        }
       }
     }
 
@@ -401,6 +416,9 @@ export class OCPPServer {
    * Send an outgoing OCPP command to a connected charger with retry logic and response confirmation
    */
   async sendCall(chargePointId, action, payload = {}, maxRetries = 2, attemptTimeoutMs = 8000) {
+    // Never auto-retry non-idempotent actions so a slow charger never executes them twice
+    const NO_RETRY_ACTIONS = new Set(["Reset", "RemoteStartTransaction", "UnlockConnector", "UpdateFirmware"]);
+    if (NO_RETRY_ACTIONS.has(action)) maxRetries = 0;
     let lastError = null;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -442,7 +460,7 @@ export class OCPPServer {
           conn.ws.send(JSON.stringify(message));
         });
 
-        this.log(`<- [${chargePointId}] Confirmed ${action} response:`, JSON.stringify(response));
+        this.log(`<- [${chargePointId}] Confirmed ${action} response: ${JSON.stringify(response)}`);
         return response;
       } catch (err) {
         lastError = err;
