@@ -2,7 +2,7 @@ import express from "express";
 import os from "os";
 import { ocppServer } from "../ocpp/OCPPServer.js";
 import { updateTransactionPayment, getChargerLiveState, getLocalServerTransactions } from "../services/firebaseSync.js";
-import { getLocalDbSnapshot } from "../services/localDb.js";
+import { getLocalDbSnapshot, shadowApplyLiveUpdates } from "../services/localDb.js";
 import { db, rtdb } from "../config/firebase.js";
 import { collection, getDocs, doc, getDoc, setDoc, query, where, orderBy, limit } from "firebase/firestore";
 import { ref, get, set, update } from "firebase/database";
@@ -264,6 +264,7 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
   const targetKwh = body.targetKwh ?? params.targetKwh ?? null;
   const targetPrice = body.targetPrice ?? params.targetPrice ?? null;
   const targetMinutes = body.targetMinutes ?? params.targetMinutes ?? null;
+  const targetSoc = body.targetSoc ?? params.targetSoc ?? null;
   const limitMode = body.limitMode || params.limitMode || "full";
   const limitValue = body.limitValue ?? params.limitValue ?? null;
 
@@ -336,14 +337,16 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
         }
       } catch (_e) {}
 
-      // Pre-seed session limits & user metadata in RTDB
+      // Pre-seed session limits & user metadata in RTDB + Local DB
       try {
         const effectivePrice = targetPrice || (limitMode === "price" ? limitValue : null);
         const effectiveMinutes = targetMinutes || (limitMode === "time" ? limitValue : null);
-        await update(ref(rtdb), {
+        const effectiveSoc = targetSoc || (limitMode === "soc" ? limitValue : null);
+        const preSeed = {
           [`live/${safeKey(safeId)}/activeTx/${connId}/targetKwh`]: targetKwh,
           [`live/${safeKey(safeId)}/activeTx/${connId}/targetPrice`]: effectivePrice || null,
           [`live/${safeKey(safeId)}/activeTx/${connId}/targetMinutes`]: effectiveMinutes || null,
+          [`live/${safeKey(safeId)}/activeTx/${connId}/targetSoc`]: effectiveSoc || null,
           [`live/${safeKey(safeId)}/activeTx/${connId}/limitMode`]: limitMode,
           [`live/${safeKey(safeId)}/activeTx/${connId}/limitValue`]: limitValue,
           [`live/${safeKey(safeId)}/activeTx/${connId}/userId`]: userId,
@@ -351,9 +354,12 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
           [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/targetKwh`]: targetKwh,
           [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/targetPrice`]: effectivePrice || null,
           [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/targetMinutes`]: effectiveMinutes || null,
+          [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/targetSoc`]: effectiveSoc || null,
           [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/limitMode`]: limitMode,
           [`live/${safeKey(safeId)}/connectors/${connId}/activeTx/limitValue`]: limitValue,
-        });
+        };
+        shadowApplyLiveUpdates(preSeed);
+        await update(ref(rtdb), preSeed);
       } catch (_preSeedErr) {}
 
       const result = await ocppServer.remoteStartTransaction(exactId, connId, effectiveIdTag);

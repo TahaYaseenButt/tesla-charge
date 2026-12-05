@@ -664,6 +664,7 @@ export async function saveStartTransaction(transactionId, chargePointId, connect
     let targetKwh = null;
     let targetPrice = null;
     let targetMinutes = null;
+    let targetSoc = null;
     let limitMode = 'full';
     let limitValue = null;
     let effectiveTariff = 125;
@@ -685,6 +686,7 @@ export async function saveStartTransaction(transactionId, chargePointId, connect
         if (val.targetKwh) targetKwh = Number(val.targetKwh);
         if (val.targetPrice) targetPrice = Number(val.targetPrice);
         if (val.targetMinutes) targetMinutes = Number(val.targetMinutes);
+        if (val.targetSoc) targetSoc = Number(val.targetSoc);
         if (val.limitMode) limitMode = val.limitMode;
         if (val.limitValue) limitValue = Number(val.limitValue);
         if (typeof val.socStart === 'number' && val.socStart > 0) socStart = val.socStart;
@@ -718,6 +720,8 @@ export async function saveStartTransaction(transactionId, chargePointId, connect
       }
     } else if (limitMode === 'energy') {
       if (!targetKwh && limitValue) targetKwh = Number(limitValue);
+    } else if (limitMode === 'soc') {
+      if (!targetSoc && limitValue) targetSoc = Number(limitValue);
     }
 
     // Fallback: If idTag is an email address, treat as userEmail
@@ -748,6 +752,7 @@ export async function saveStartTransaction(transactionId, chargePointId, connect
       targetKwh: targetKwh ? Number(targetKwh) : null,
       targetPrice: targetPrice ? Number(targetPrice) : null,
       targetMinutes: targetMinutes ? Number(targetMinutes) : null,
+      targetSoc: targetSoc ? Number(targetSoc) : null,
       limitMode: limitMode || 'full',
       limitValue: limitValue ? Number(limitValue) : null,
       meterStart: Number(meterStart),

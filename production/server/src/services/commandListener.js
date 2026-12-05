@@ -96,12 +96,14 @@ export function startCommandListener() {
               try {
                 const targetPriceVal = data.targetPrice || (data.limitMode === 'price' ? data.limitValue : null);
                 const targetMinutesVal = data.targetMinutes || (data.limitMode === 'time' ? data.limitValue : null);
+                const targetSocVal = data.targetSoc || (data.limitMode === 'soc' ? data.limitValue : null);
                 const targetKwhVal = data.targetKwh || null;
                 const cKey = connectorId || 1;
                 await update(ref(rtdb), {
                   [`live/${safeKey(safeId)}/activeTx/${cKey}/targetKwh`]: targetKwhVal,
                   [`live/${safeKey(safeId)}/activeTx/${cKey}/targetPrice`]: targetPriceVal || null,
                   [`live/${safeKey(safeId)}/activeTx/${cKey}/targetMinutes`]: targetMinutesVal || null,
+                  [`live/${safeKey(safeId)}/activeTx/${cKey}/targetSoc`]: targetSocVal || null,
                   [`live/${safeKey(safeId)}/activeTx/${cKey}/limitMode`]: data.limitMode || 'full',
                   [`live/${safeKey(safeId)}/activeTx/${cKey}/limitValue`]: data.limitValue || null,
                   [`live/${safeKey(safeId)}/activeTx/${cKey}/userId`]: data.userId || null,
@@ -109,6 +111,7 @@ export function startCommandListener() {
                   [`live/${safeKey(safeId)}/connectors/${cKey}/activeTx/targetKwh`]: targetKwhVal,
                   [`live/${safeKey(safeId)}/connectors/${cKey}/activeTx/targetPrice`]: targetPriceVal || null,
                   [`live/${safeKey(safeId)}/connectors/${cKey}/activeTx/targetMinutes`]: targetMinutesVal || null,
+                  [`live/${safeKey(safeId)}/connectors/${cKey}/activeTx/targetSoc`]: targetSocVal || null,
                   [`live/${safeKey(safeId)}/connectors/${cKey}/activeTx/limitMode`]: data.limitMode || 'full',
                   [`live/${safeKey(safeId)}/connectors/${cKey}/activeTx/limitValue`]: data.limitValue || null,
                 });
