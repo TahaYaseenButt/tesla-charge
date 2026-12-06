@@ -823,11 +823,11 @@
           <div class="bg-[#F5F5F5] rounded-xl p-3.5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div class="text-xs font-bold text-[#111111]">Actual Charger Logs</div>
-                <div class="text-[11px] text-[#737373]">Pull hardware logs for today, a specific day, or a date range</div>
+                <div class="text-xs font-bold text-[#111111]">FTP Hardware Logs</div>
+                <div class="text-[11px] text-[#737373]">Pull actual charger FTP logs for today, a specific day, or a date range</div>
               </div>
               <button onclick="openChargerLiveLogsPage()" class="px-3 py-1.5 rounded-lg bg-[#111111] hover:opacity-90 text-white text-xs font-semibold transition">
-                Open Live Logs Page ↗
+                Open FTP Logs Page ↗
               </button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -843,17 +843,17 @@
                 <input id="ml-to-date" type="date" class="bg-white border border-[#E5E5E5] rounded-lg px-2.5 py-1.5 text-xs" />
               </div>
               <button id="btn-ml-pull" onclick="pullModalChargerLogs()" class="px-3 py-1.5 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
-                Pull Logs (FTP)
+                Pull FTP Logs
               </button>
               <button onclick="loadModalChargerLogs()" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E5E5] hover:border-[#111111] text-xs font-semibold transition">
-                Refresh
+                Refresh Files
               </button>
             </div>
             <div id="ml-pull-status" class="hidden text-[11px] font-semibold text-[#0095F6]"></div>
           </div>
 
-          <div class="bg-[#0B1120] text-[#E2E8F0] rounded-xl p-3 mono text-[11px] leading-relaxed max-h-72 overflow-y-auto whitespace-pre-wrap" id="ml-live-preview">
-            Click Refresh or open the Live Logs Page to stream real-time OCPP logs...
+          <div class="border border-[#EBEBEB] rounded-xl divide-y divide-[#EBEBEB] max-h-72 overflow-y-auto text-xs" id="ml-live-preview">
+            <div class="p-4 text-center text-[#737373]">Loading uploaded FTP log files...</div>
           </div>
         </div>
       </div>
@@ -1568,14 +1568,33 @@
     async function loadModalChargerLogs() {
       const box = document.getElementById('ml-live-preview');
       if (!box || !selectedCharger?.id) return;
-      box.textContent = `Loading live logs for ${selectedCharger.id}...`;
+      box.innerHTML = `<div class="p-4 text-center text-[#737373]">Loading uploaded FTP log files...</div>`;
       try {
-        const res = await fetch(`/api/chargers/${encodeURIComponent(selectedCharger.id)}/logs`);
+        const res = await fetch('/api/diagnostics/files');
         const data = await res.json();
-        const rows = (data.logs || []).slice(0, 60).map(x => typeof x === 'string' ? x : `[${x.time || ''}] ${x.message || JSON.stringify(x)}`);
-        box.textContent = rows.length ? rows.join('\n') : `No recent OCPP logs buffered for ${selectedCharger.id} yet. Click "Open Live Logs Page ↗" to stream live.`;
+        const files = (data.files || []).slice(0, 20);
+        if (!files.length) {
+          box.innerHTML = `<div class="p-4 text-center text-[#737373]">No FTP log files uploaded yet. Click "Pull FTP Logs" above.</div>`;
+          return;
+        }
+        box.innerHTML = files.map(f => {
+          const name = f.name || f;
+          const sizeKB = f.size ? `${(f.size / 1024).toFixed(1)} KB` : '';
+          return `
+            <div class="p-3 flex items-center justify-between gap-2">
+              <div class="truncate">
+                <div class="font-semibold mono text-[11px] truncate">${escapeHtml(name)}</div>
+                <div class="text-[10px] text-[#737373]">${sizeKB}</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="window.open('/charger-logs?id=${encodeURIComponent(selectedCharger.id)}', '_blank')" class="px-2.5 py-1 rounded-lg bg-[#111111] text-white text-[11px] font-semibold">View ↗</button>
+                <a href="/api/diagnostics/download/${encodeURIComponent(name)}" class="px-2.5 py-1 rounded-lg bg-[#F5F5F5] text-[#111111] text-[11px] font-semibold">Download</a>
+              </div>
+            </div>
+          `;
+        }).join('');
       } catch (err) {
-        box.textContent = `Error loading logs: ${err.message}`;
+        box.innerHTML = `<div class="p-4 text-center text-[#EF4444]">Error: ${escapeHtml(err.message)}</div>`;
       }
     }
 
