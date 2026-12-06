@@ -539,6 +539,15 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
         return res.status(400).json({ success: false, error: `No active charging session found on Gun ${connId} to stop.` });
       }
 
+      // Record who triggered RemoteStopTransaction from the App so StopTransaction saves attribution
+      try {
+        shadowApplyLiveUpdates({
+          [`live/${safeKey(safeId)}/activeTx/${connId}/stoppedBySource`]: "App",
+          [`live/${safeKey(safeId)}/activeTx/${connId}/stoppedByUserId`]: userId || null,
+          [`live/${safeKey(safeId)}/activeTx/${connId}/stoppedByEmail`]: userEmail || null,
+        });
+      } catch (_e) {}
+
       let result = await ocppServer.remoteStopTransaction(exactId, targetTxId);
       if (result?.status === "Rejected") {
         const localTel = getLocalDbSnapshot().live?.[safeId]?.connectors?.[String(connId)]?.telemetry || null;
@@ -682,6 +691,76 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
     return res.status(400).json({ success: false, error: `Unsupported command action: ${action}` });
   } catch (err) {
     console.error(`[Command Dispatch] Error executing ${action} on ${safeId}:`, err.message);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * POST /api/chargers/:chargePointId/active-limit
+ * Update stop condition (Full / Time / Total kWh / Total PKR / Target SoC %) mid-session
+ * Works for sessions started via App OR RFID/Offline!
+ */
+apiRouter.post("/chargers/:chargePointId/active-limit", async (req, res) => {
+  try {
+    const cleanId = String(req.params.chargePointId || "").trim().toLowerCase();
+    const connId = Number(req.body?.connectorId || 1);
+    const limitMode = String(req.body?.limitMode || "full").toLowerCase();
+    const rawVal = req.body?.limitValue !== undefined && req.body?.limitValue !== null ? Number(req.body.limitValue) : null;
+
+    if (!cleanId) return res.status(400).json({ success: false, error: "chargePointId is required" });
+
+    let targetKwh = null;
+    let targetPrice = null;
+    let targetMinutes = null;
+    let targetSoc = null;
+
+    if (limitMode === "energy" && rawVal && rawVal > 0) targetKwh = rawVal;
+    else if (limitMode === "price" && rawVal && rawVal > 0) targetPrice = rawVal;
+    else if (limitMode === "time" && rawVal && rawVal > 0) targetMinutes = rawVal;
+    else if (limitMode === "soc" && rawVal && rawVal >= 10 && rawVal <= 100) targetSoc = Math.round(rawVal);
+
+    const localLive = getLocalDbSnapshot().live?.[cleanId] || {};
+    const act = localLive?.activeTx?.[String(connId)] || localLive?.connectors?.[String(connId)]?.activeTx || null;
+    if (!act || !act.transactionId) {
+      return res.status(400).json({ success: false, error: `No active charging session on Gun ${connId}.` });
+    }
+
+    const patch = {
+      limitMode,
+      limitValue: limitMode === "full" ? null : rawVal,
+      targetKwh,
+      targetPrice,
+      targetMinutes,
+      targetSoc,
+      updatedAt: getKarachiIso(),
+    };
+
+    shadowApplyLiveUpdates({
+      [`live/${cleanId}/activeTx/${connId}/limitMode`]: patch.limitMode,
+      [`live/${cleanId}/activeTx/${connId}/limitValue`]: patch.limitValue,
+      [`live/${cleanId}/activeTx/${connId}/targetKwh`]: patch.targetKwh,
+      [`live/${cleanId}/activeTx/${connId}/targetPrice`]: patch.targetPrice,
+      [`live/${cleanId}/activeTx/${connId}/targetMinutes`]: patch.targetMinutes,
+      [`live/${cleanId}/activeTx/${connId}/targetSoc`]: patch.targetSoc,
+      [`live/${cleanId}/connectors/${connId}/activeTx/limitMode`]: patch.limitMode,
+      [`live/${cleanId}/connectors/${connId}/activeTx/limitValue`]: patch.limitValue,
+      [`live/${cleanId}/connectors/${connId}/activeTx/targetKwh`]: patch.targetKwh,
+      [`live/${cleanId}/connectors/${connId}/activeTx/targetPrice`]: patch.targetPrice,
+      [`live/${cleanId}/connectors/${connId}/activeTx/targetMinutes`]: patch.targetMinutes,
+      [`live/${cleanId}/connectors/${connId}/activeTx/targetSoc`]: patch.targetSoc,
+    });
+
+    try {
+      await setDoc(doc(db, "transactions", String(act.transactionId)), patch, { merge: true });
+    } catch (_e) {}
+
+    return res.json({
+      success: true,
+      transactionId: act.transactionId,
+      connectorId: connId,
+      ...patch,
+    });
+  } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
 });

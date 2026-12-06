@@ -725,11 +725,19 @@ export async function saveStartTransaction(transactionId, chargePointId, connect
       } catch (_e) {}
     }
 
+    const startedBySource =
+      userId || userEmail
+        ? "App"
+        : idTag && idTag !== "Anonymous" && !String(idTag).startsWith("AUTO_")
+        ? "RFID"
+        : "Charger";
+
     const txData = {
       transactionId: Number(transactionId),
       chargePointId,
       connectorId: Number(connectorId),
       idTag: idTag || "Anonymous",
+      startedBySource,
       userId: userId || null,
       userEmail: userEmail || null,
       targetKwh: targetKwh ? Number(targetKwh) : null,
@@ -920,6 +928,22 @@ export async function saveStopTransaction(transactionId, chargePointId, meterSto
       ? Number((socStop - socStart).toFixed(1))
       : null;
 
+    const startedBySource =
+      base.startedBySource ||
+      (base.userId || base.userEmail
+        ? "App"
+        : base.idTag && base.idTag !== "Anonymous" && !String(base.idTag).startsWith("AUTO_")
+        ? "RFID"
+        : "Charger");
+
+    const stoppedBySource =
+      base.stoppedBySource ||
+      (reason === "Remote"
+        ? "App"
+        : reason === "EVDisconnected" || reason === "Local"
+        ? "Charger"
+        : reason || "Charger");
+
     const finalFields = {
       stopTime,
       meterStop: Number(meterStop),
@@ -930,6 +954,12 @@ export async function saveStopTransaction(transactionId, chargePointId, meterSto
       socStart: typeof socStart === 'number' ? socStart : null,
       socStop: typeof socStop === 'number' ? socStop : null,
       socGained,
+      startedBySource,
+      userId: base.userId || null,
+      userEmail: base.userEmail || null,
+      stoppedBySource,
+      stoppedByUserId: base.stoppedByUserId || null,
+      stoppedByEmail: base.stoppedByEmail || null,
       status: "Completed",
       paymentStatus: "Pending",
       reason: reason || "Local",

@@ -74,6 +74,33 @@ export async function dispatchCommandWithConfirmation(
   return { success: false, error: lastError };
 }
 
+export async function updateActiveSessionLimit(
+  chargerId: string,
+  connectorId: 1 | 2,
+  limitMode: LimitMode,
+  limitValue: number | null
+): Promise<{ success: boolean; error?: string }> {
+  const cleanId = (chargerId || '').trim().toLowerCase();
+  if (!cleanId) return { success: false, error: 'No station configured' };
+  try {
+    const res = await apiRequest(`/api/chargers/${encodeURIComponent(cleanId)}/active-limit`, {
+      method: 'POST',
+      body: {
+        connectorId,
+        limitMode,
+        limitValue: limitMode === 'full' ? null : limitValue,
+      },
+      timeoutMs: 8000,
+    });
+    if (res && res.success) {
+      return { success: true };
+    }
+    return { success: false, error: res?.error || 'Failed to update stop condition' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to update stop condition' };
+  }
+}
+
 /**
  * Send Remote Start Transaction command to the charger
  */

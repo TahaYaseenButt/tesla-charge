@@ -18,6 +18,7 @@ import {
   unlockConnector,
   setAcPowerLimit,
   setDcPowerLimit,
+  updateActiveSessionLimit,
   LimitMode,
   ChargingLimit,
 } from '@/services/control';
@@ -121,7 +122,9 @@ export default function ControlScreen() {
   const [customInput, setCustomInput] = useState<string>('');
   const [isCustom, setIsCustom] = useState<boolean>(false);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
+  const [limitSaving, setLimitSaving] = useState<boolean>(false);
   const [unlockLoading, setUnlockLoading] = useState<boolean>(false);
+  const syncedActiveTxRef = useRef<string | null>(null);
   const [powerLoading, setPowerLoading] = useState<boolean>(false);
   const [selectedAcAmps, setSelectedAcAmps] = useState<number>(32);
   const [isCustomAcAmps, setIsCustomAcAmps] = useState<boolean>(false);
@@ -140,6 +143,62 @@ export default function ControlScreen() {
       setSelectedDcKwByGun((prev) => ({ ...prev, [activeGunId]: Number(gLimit.limitKw) }));
     }
   }, [powerLimits, activeGunId, is21kW]);
+
+  useEffect(() => {
+    const tx = currentConnector.activeTx;
+    const txId = tx?.transactionId ? String(tx.transactionId) : null;
+    if (!isCharging || !txId) {
+      syncedActiveTxRef.current = null;
+      return;
+    }
+    if (syncedActiveTxRef.current === `${activeGunId}:${txId}`) return;
+    syncedActiveTxRef.current = `${activeGunId}:${txId}`;
+    const mode = (tx?.limitMode as LimitMode) || 'full';
+    setLimitMode(mode);
+    if (mode !== 'full' && tx?.limitValue) {
+      const numVal = Number(tx.limitValue);
+      setTargetValue(numVal);
+      setCustomInput(String(numVal));
+      setIsCustom(!PRESETS[mode]?.includes(numVal));
+    } else {
+      setIsCustom(false);
+    }
+  }, [isCharging, activeGunId, currentConnector.activeTx]);
+
+  const handleApplyActiveLimit = async () => {
+    const finalVal = isCustom ? Number(customInput) : targetValue;
+    if (limitMode !== 'full' && (!finalVal || finalVal <= 0)) {
+      Alert.alert('Invalid Value', 'Enter a valid target limit.');
+      return;
+    }
+    if (limitMode === 'soc' && (finalVal < 10 || finalVal > 100)) {
+      Alert.alert('Invalid SoC', 'Target SoC must be between 10% and 100%.');
+      return;
+    }
+    setLimitSaving(true);
+    const res = await updateActiveSessionLimit(
+      CHARGER_ID,
+      activeGunId,
+      limitMode,
+      limitMode === 'full' ? null : finalVal
+    );
+    setLimitSaving(false);
+    if (res.success) {
+      const label =
+        limitMode === 'full'
+          ? 'Full (No limit)'
+          : limitMode === 'soc'
+          ? `${Math.round(finalVal)}% SoC`
+          : limitMode === 'price'
+          ? `${finalVal} ${currency}`
+          : limitMode === 'energy'
+          ? `${finalVal} total kWh`
+          : `${finalVal} min`;
+      Alert.alert('Stop Condition Updated', `Charger will stop at ${label}.`);
+    } else {
+      Alert.alert('Update Failed', res.error || 'Could not update stop condition.');
+    }
+  };
 
   const handleSelectPreset = (val: number) => {
     setIsCustom(false);
@@ -681,139 +740,154 @@ export default function ControlScreen() {
             )}
           </GlassSurface>
 
-          {/* Action Controls */}
-          {!isCharging ? (
-            <View style={styles.controlsGroup}>
-              <View style={styles.segmentedBar}>
-                {(['full', 'time', 'energy', 'price', ...(is21kW ? [] : ['soc'])] as LimitMode[]).map((mode) => {
-                  const labels: Record<LimitMode, string> = {
-                    full: 'Full',
-                    time: 'Time',
-                    energy: 'kWh',
-                    price: currency,
-                    soc: 'SoC %',
-                  };
-                  const active = limitMode === mode;
-                  return (
-                    <TouchableOpacity
-                      key={mode}
-                      style={[styles.segmentBtn, active && styles.segmentBtnActive]}
-                      onPress={() => handleChangeMode(mode)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                        {labels[mode]}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+          {/* Stop Condition Selector (Available Before AND During Charging) */}
+          <View style={styles.controlsGroup}>
+            <View style={styles.segmentedBar}>
+              {(['full', 'time', 'energy', 'price', ...(is21kW ? [] : ['soc'])] as LimitMode[]).map((mode) => {
+                const labels: Record<LimitMode, string> = {
+                  full: 'Full',
+                  time: 'Time',
+                  energy: 'kWh',
+                  price: currency,
+                  soc: 'SoC %',
+                };
+                const active = limitMode === mode;
+                return (
+                  <TouchableOpacity
+                    key={mode}
+                    style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+                    onPress={() => handleChangeMode(mode)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                      {labels[mode]}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
 
-              {limitMode !== 'full' && (
-                <View style={styles.presetsWrap}>
-                  <View style={styles.chipsRow}>
-                    {PRESETS[limitMode].map((val) => {
-                      const isSelected = !isCustom && targetValue === val;
-                      const label =
-                        limitMode === 'time'
-                          ? `${val}m`
-                          : limitMode === 'soc'
-                          ? `${val}%`
-                          : `${val}`;
-                      return (
-                        <TouchableOpacity
-                          key={val}
-                          style={[styles.chip, isSelected && styles.chipActive]}
-                          onPress={() => handleSelectPreset(val)}
-                          activeOpacity={0.7}
-                        >
-                          <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
-                            {label}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
+            {limitMode !== 'full' && (
+              <View style={styles.presetsWrap}>
+                <View style={styles.chipsRow}>
+                  {PRESETS[limitMode].map((val) => {
+                    const isSelected = !isCustom && targetValue === val;
+                    const label =
+                      limitMode === 'time'
+                        ? `${val}m`
+                        : limitMode === 'soc'
+                        ? `${val}%`
+                        : `${val}`;
+                    return (
+                      <TouchableOpacity
+                        key={val}
+                        style={[styles.chip, isSelected && styles.chipActive]}
+                        onPress={() => handleSelectPreset(val)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                          {label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
 
-                    <TouchableOpacity
-                      style={[styles.chip, isCustom && styles.chipActive]}
-                      onPress={() => setIsCustom(true)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.chipText, isCustom && styles.chipTextActive]}>
-                        Custom
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {isCustom && (
-                    <TextInput
-                      style={styles.customInput}
-                      keyboardType="numeric"
-                      placeholder={limitMode === 'soc' ? '10–100 %' : '0'}
-                      placeholderTextColor={UI.muted}
-                      value={customInput}
-                      onChangeText={setCustomInput}
-                      autoFocus
-                    />
-                  )}
+                  <TouchableOpacity
+                    style={[styles.chip, isCustom && styles.chipActive]}
+                    onPress={() => setIsCustom(true)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.chipText, isCustom && styles.chipTextActive]}>
+                      Custom
+                    </Text>
+                  </TouchableOpacity>
                 </View>
-              )}
 
-              <TouchableOpacity
-                style={[styles.primaryBtn, actionLoading && { opacity: 0.7 }]}
-                onPress={handleStartCharging}
-                disabled={actionLoading || unlockLoading}
-                activeOpacity={0.8}
-              >
-                {actionLoading ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <Text style={styles.primaryBtnText}>Start</Text>
+                {isCustom && (
+                  <TextInput
+                    style={styles.customInput}
+                    keyboardType="numeric"
+                    placeholder={limitMode === 'soc' ? '10–100 %' : limitMode === 'energy' ? 'Total session kWh' : '0'}
+                    placeholderTextColor={UI.muted}
+                    value={customInput}
+                    onChangeText={setCustomInput}
+                    autoFocus
+                  />
                 )}
-              </TouchableOpacity>
+              </View>
+            )}
 
-              <TouchableOpacity
-                style={[styles.secondaryBtn, unlockLoading && { opacity: 0.7 }]}
-                onPress={handleUnlockGun}
-                disabled={actionLoading || unlockLoading}
-                activeOpacity={0.7}
-              >
-                {unlockLoading ? (
-                  <ActivityIndicator color={UI.text} size="small" />
-                ) : (
-                  <Text style={styles.secondaryBtnText}>Unlock</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.controlsGroup}>
-              <TouchableOpacity
-                style={[styles.stopBtn, actionLoading && { opacity: 0.7 }]}
-                onPress={handleStopCharging}
-                disabled={actionLoading || unlockLoading}
-                activeOpacity={0.8}
-              >
-                {actionLoading ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <Text style={styles.primaryBtnText}>Stop</Text>
-                )}
-              </TouchableOpacity>
+            {!isCharging ? (
+              <>
+                <TouchableOpacity
+                  style={[styles.primaryBtn, actionLoading && { opacity: 0.7 }]}
+                  onPress={handleStartCharging}
+                  disabled={actionLoading || unlockLoading}
+                  activeOpacity={0.8}
+                >
+                  {actionLoading ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <Text style={styles.primaryBtnText}>Start</Text>
+                  )}
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[styles.secondaryBtn, unlockLoading && { opacity: 0.7 }]}
-                onPress={handleUnlockGun}
-                disabled={actionLoading || unlockLoading}
-                activeOpacity={0.7}
-              >
-                {unlockLoading ? (
-                  <ActivityIndicator color={UI.text} size="small" />
-                ) : (
-                  <Text style={styles.secondaryBtnText}>Unlock</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          )}
+                <TouchableOpacity
+                  style={[styles.secondaryBtn, unlockLoading && { opacity: 0.7 }]}
+                  onPress={handleUnlockGun}
+                  disabled={actionLoading || unlockLoading}
+                  activeOpacity={0.7}
+                >
+                  {unlockLoading ? (
+                    <ActivityIndicator color={UI.text} size="small" />
+                  ) : (
+                    <Text style={styles.secondaryBtnText}>Unlock</Text>
+                  )}
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity
+                  style={[styles.primaryBtn, limitSaving && { opacity: 0.7 }]}
+                  onPress={handleApplyActiveLimit}
+                  disabled={limitSaving || actionLoading}
+                  activeOpacity={0.8}
+                >
+                  {limitSaving ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <Text style={styles.primaryBtnText}>Apply Stop Limit</Text>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.stopBtn, actionLoading && { opacity: 0.7 }]}
+                  onPress={handleStopCharging}
+                  disabled={actionLoading || unlockLoading}
+                  activeOpacity={0.8}
+                >
+                  {actionLoading ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <Text style={styles.primaryBtnText}>Stop</Text>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.secondaryBtn, unlockLoading && { opacity: 0.7 }]}
+                  onPress={handleUnlockGun}
+                  disabled={actionLoading || unlockLoading}
+                  activeOpacity={0.7}
+                >
+                  {unlockLoading ? (
+                    <ActivityIndicator color={UI.text} size="small" />
+                  ) : (
+                    <Text style={styles.secondaryBtnText}>Unlock</Text>
+                  )}
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
         </PullScrollView>
       </View>
     </SwipeableTabScreen>

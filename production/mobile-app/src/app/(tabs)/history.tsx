@@ -67,6 +67,7 @@ export default function HistoryScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [expandedTxId, setExpandedTxId] = useState<string | null>(null);
+  const [attributionExpandedTxId, setAttributionExpandedTxId] = useState<string | null>(null);
 
   const todayParts = useMemo(() => getKarachiDateParts(), []);
   const todayKey = todayParts.dateStr;
@@ -644,8 +645,39 @@ export default function HistoryScreen() {
                 const gunLabel = tx.connectorId === 2 ? 'Gun B' : 'Gun A';
                 const txKey = String(tx.transactionId || tx.id || index);
                 const isExpanded = expandedTxId === txKey;
+                const isAttributionExpanded = attributionExpandedTxId === txKey;
                 const isAbnormal = tx.reason === 'PowerLoss' || tx.reason === 'EmergencyStop';
                 const dotColor = !isCompleted ? UI.blue : isAbnormal ? UI.amber : UI.green;
+
+                const startSource =
+                  tx.startedBySource ||
+                  (tx.userId || tx.userEmail
+                    ? 'App'
+                    : tx.idTag &&
+                      !String(tx.idTag).startsWith('APP_') &&
+                      tx.idTag !== 'App' &&
+                      tx.idTag !== 'MOBILE_APP'
+                    ? 'RFID'
+                    : 'Charger');
+                const startIdentity =
+                  startSource === 'App'
+                    ? [tx.userEmail, tx.userId].filter(Boolean).join(' · ') || tx.idTag || 'App User'
+                    : tx.idTag || 'Local';
+                const startedByDisplay = `${startSource} (${startIdentity})`;
+
+                const stopReason = tx.reason || tx.stopReason || '';
+                const stopSource =
+                  tx.stoppedBySource ||
+                  (stopReason === 'Remote' ? 'App' : stopReason ? 'Charger' : '');
+                const stopIdentity =
+                  stopSource === 'App'
+                    ? [tx.stoppedByEmail, tx.stoppedByUserId].filter(Boolean).join(' · ') || 'App User'
+                    : stopReason || 'EV / Charger';
+                const stoppedByDisplay = !isCompleted
+                  ? 'Charging in progress'
+                  : stopSource
+                  ? `${stopSource} (${stopIdentity})`
+                  : 'Charger';
 
                 const subParts = [
                   socText,
@@ -700,6 +732,33 @@ export default function HistoryScreen() {
                           <View style={styles.detailRow}>
                             <Text style={styles.detailKey}>Stop</Text>
                             <Text style={styles.detailVal}>{tx.reason}</Text>
+                          </View>
+                        )}
+                        <TouchableOpacity
+                          style={styles.expandAttrBtn}
+                          onPress={() =>
+                            setAttributionExpandedTxId(isAttributionExpanded ? null : txKey)
+                          }
+                          activeOpacity={0.7}
+                        >
+                          <Text style={styles.expandAttrBtnText}>
+                            {isAttributionExpanded ? 'Hide Details ▴' : 'Expand Details ▾'}
+                          </Text>
+                        </TouchableOpacity>
+                        {isAttributionExpanded && (
+                          <View style={styles.attrBox}>
+                            <View style={styles.detailRow}>
+                              <Text style={styles.detailKey}>Started By</Text>
+                              <Text style={[styles.detailVal, styles.detailValWrap]}>
+                                {startedByDisplay}
+                              </Text>
+                            </View>
+                            <View style={styles.detailRow}>
+                              <Text style={styles.detailKey}>Stopped By</Text>
+                              <Text style={[styles.detailVal, styles.detailValWrap]}>
+                                {stoppedByDisplay}
+                              </Text>
+                            </View>
                           </View>
                         )}
                       </View>
@@ -968,5 +1027,30 @@ const styles = StyleSheet.create({
     color: UI.text,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
+  },
+  detailValWrap: {
+    flex: 1,
+    textAlign: 'right',
+    marginLeft: 12,
+  },
+  expandAttrBtn: {
+    marginTop: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.05)',
+    alignSelf: 'flex-start',
+  },
+  expandAttrBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: UI.blue,
+  },
+  attrBox: {
+    marginTop: 4,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(15, 23, 42, 0.1)',
+    gap: 6,
   },
 });
