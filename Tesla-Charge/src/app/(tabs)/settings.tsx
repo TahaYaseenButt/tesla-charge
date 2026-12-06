@@ -341,18 +341,20 @@ export default function SettingsScreen() {
             </View>
             <View style={[styles.row, styles.rowDivider]}>
               <Text style={styles.rowLabel}>Charger Status</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: isOnline ? UI.green : UI.red }} />
-                <Text style={[styles.rowValue, { color: isOnline ? UI.green : UI.red }]}>
+                <Text numberOfLines={1} style={[styles.rowValue, { maxWidth: undefined, color: isOnline ? UI.green : UI.red }]}>
                   {isOnline ? 'Online' : 'Offline'}
                 </Text>
               </View>
             </View>
             <View style={[styles.row, styles.rowDivider]}>
               <Text style={styles.rowLabel}>Server</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: lastHeartbeat || isOnline ? UI.green : UI.amber }} />
-                <Text style={styles.rowValue}>{lastHeartbeat || isOnline ? 'Connected' : 'Checking...'}</Text>
+                <Text numberOfLines={1} style={[styles.rowValue, { maxWidth: undefined }]}>
+                  {lastHeartbeat || isOnline ? 'Connected' : 'Checking...'}
+                </Text>
               </View>
             </View>
             <View style={[styles.row, styles.rowDivider]}>
