@@ -597,7 +597,7 @@
           <!-- Primary Session & Hardware Controls -->
           <div class="bg-[#F5F5F5] rounded-xl p-4 space-y-3">
             <div class="grid grid-cols-2 gap-2.5">
-              <select id="modal-gun-select" class="w-full bg-white rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none">
+              <select id="modal-gun-select" onchange="syncPowerLimitInputFromSaved()" class="w-full bg-white rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none">
                 <option value="1">Gun A (1)</option>
                 <option value="2">Gun B (2)</option>
                 <option value="0">Station (0)</option>
@@ -1473,6 +1473,7 @@
       const limitInput = document.getElementById('input-power-limit');
       const limitBtn = document.getElementById('btn-power-limit');
       const limitLbl = document.getElementById('label-power-limit');
+      const saved1 = c.powerLimits?.[1] || c.powerLimits?.['1'] || null;
       if (isAc) {
         if (phaseBadge) {
           phaseBadge.textContent = isSinglePhase ? 'Single-Phase AC' : 'Three-Phase AC';
@@ -1484,7 +1485,7 @@
         limitInput.max = 32;
         limitInput.step = 1;
         limitInput.placeholder = '6-32 A';
-        limitInput.value = 32;
+        limitInput.value = saved1?.limitAmps || 32;
       } else {
         const dcMax = Math.max(5, Math.min(360, Number(c.powerRatingKw) || 240));
         if (phaseBadge) phaseBadge.classList.add('hidden');
@@ -1494,7 +1495,7 @@
         limitInput.max = dcMax;
         limitInput.step = 1;
         limitInput.placeholder = `5-${dcMax} kW`;
-        limitInput.value = dcMax;
+        limitInput.value = saved1?.limitKw || dcMax;
       }
       updatePowerLimitPreview();
       document.getElementById('modal-action-status').classList.add('hidden');
@@ -1894,6 +1895,21 @@
         kw3p,
         kw: isSingle ? kw1p : kw3p,
       };
+    }
+
+    function syncPowerLimitInputFromSaved() {
+      if (!selectedCharger) return;
+      const gunId = Number(document.getElementById('modal-gun-select')?.value || 1) || 1;
+      const saved = selectedCharger.powerLimits?.[gunId] || selectedCharger.powerLimits?.[String(gunId)] || null;
+      const limitInput = document.getElementById('input-power-limit');
+      if (!limitInput) return;
+      if (isAcCharger(selectedCharger)) {
+        limitInput.value = saved?.limitAmps || 32;
+      } else {
+        const dcMax = Math.max(5, Math.min(360, Number(selectedCharger.powerRatingKw) || 240));
+        limitInput.value = saved?.limitKw || dcMax;
+      }
+      updatePowerLimitPreview();
     }
 
     function getPowerLimitBounds(c) {

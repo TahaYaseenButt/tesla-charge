@@ -1150,6 +1150,7 @@ apiRouter.get("/chargers", async (_req, res) => {
           lastHeartbeat: lastHb,
           category: images.category,
           powerRatingKw: data.powerRatingKw || images.powerKw,
+          powerLimits: live.powerLimits || {},
           modelImage: images.modelImage,
           stateImage: images.stateImage,
           connectors: {
