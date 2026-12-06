@@ -30,7 +30,8 @@ import {
   validateOcppTag,
   NfcValidationResult,
 } from '@/services/nfc';
-import { UI, GLASS_CARD, GLASS_PILL, useHeaderTopPadding } from '@/constants/theme';
+import { UI, GLASS_CARD, GLASS_PILL, useHeaderTopPadding, useBottomDockInset } from '@/constants/theme';
+import { useChargerLive } from '@/hooks/useChargerLive';
 
 interface RfidCardItem {
   idTag: string;
@@ -41,6 +42,7 @@ interface RfidCardItem {
 
 export default function SettingsScreen() {
   const headerTop = useHeaderTopPadding();
+  const bottomDockInset = useBottomDockInset();
   const {
     chargerId,
     chargerModel,
@@ -51,6 +53,7 @@ export default function SettingsScreen() {
   } = useAuth();
 
   const CHARGER_ID = (chargerId || '').trim().toLowerCase();
+  const { isOnline, lastHeartbeat } = useChargerLive(CHARGER_ID);
   const [rateInput, setRateInput] = useState<string>(String(currentTariff || 125));
   const [saving, setSaving] = useState<boolean>(false);
   const [saved, setSaved] = useState<boolean>(false);
@@ -292,7 +295,7 @@ export default function SettingsScreen() {
         </View>
 
         <PullScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingBottom: bottomDockInset }]}
           nestedScrollEnabled
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -335,6 +338,22 @@ export default function SettingsScreen() {
             <View style={[styles.row, styles.rowDivider]}>
               <Text style={styles.rowLabel}>Station</Text>
               <Text style={styles.rowValue}>{CHARGER_ID}</Text>
+            </View>
+            <View style={[styles.row, styles.rowDivider]}>
+              <Text style={styles.rowLabel}>Charger Status</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: isOnline ? UI.green : UI.red }} />
+                <Text style={[styles.rowValue, { color: isOnline ? UI.green : UI.red }]}>
+                  {isOnline ? 'Online' : 'Offline'}
+                </Text>
+              </View>
+            </View>
+            <View style={[styles.row, styles.rowDivider]}>
+              <Text style={styles.rowLabel}>Server</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: lastHeartbeat || isOnline ? UI.green : UI.amber }} />
+                <Text style={styles.rowValue}>{lastHeartbeat || isOnline ? 'Connected' : 'Checking...'}</Text>
+              </View>
             </View>
             <View style={[styles.row, styles.rowDivider]}>
               <Text style={styles.rowLabel}>Model</Text>
@@ -539,12 +558,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingTop: Platform.OS === 'ios' ? 54 : 32,
-    paddingBottom: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.56)',
-    borderBottomWidth: UI.hairline,
-    borderBottomColor: UI.glassBorder,
+    paddingBottom: 8,
+    backgroundColor: 'transparent',
   },
   topTitle: {
     fontSize: 22,

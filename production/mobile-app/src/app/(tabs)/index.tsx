@@ -23,7 +23,8 @@ import { DashboardSkeleton } from '@/components/skeleton';
 import { useSimulator } from '@/config/simulator';
 import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
 import { AnimatedMetricValue } from '@/components/motion/MotionGraphics';
-import { UI, GLASS_CARD, GLASS_PILL, BottomTabInset, useHeaderTopPadding } from '@/constants/theme';
+import { UI, GLASS_CARD, GLASS_PILL, BottomTabInset, useHeaderTopPadding, useBottomDockInset } from '@/constants/theme';
+import { GlassSurface } from '@/components/ui/GlassSurface';
 
 const STATE_IMAGES = {
   idle: require('@/assets/images/states/state_idle.png'),
@@ -70,6 +71,7 @@ export const getStatusConfig = (status?: string) => {
 
 export default function HomeScreen() {
   const headerTop = useHeaderTopPadding();
+  const bottomDockInset = useBottomDockInset();
   const {
     chargerId: configuredId,
     chargerModel,
@@ -715,50 +717,43 @@ export default function HomeScreen() {
       }}
     >
       <View style={styles.container}>
-        {/* Unified Minimalist Top Bar (Safe-Area Aware) */}
-        <View style={[styles.topBar, { paddingTop: headerTop }]}>
-          <View style={styles.brandRow}>
-            <Image
-              source={require('@/assets/images/brand-logo.png')}
-              style={styles.headerLogo}
-              contentFit="contain"
-              allowDownscaling={false}
-            />
-            <Text style={styles.topTitle}>{CHARGER_ID}</Text>
-            <View style={styles.liveDotPill}>
-              <View style={[styles.dot, { backgroundColor: isOnline ? UI.green : UI.red }]} />
-              <Text style={styles.liveDotText}>{isOnline ? 'Online' : 'Offline'}</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Main Content */}
-        <View style={styles.body}>
-          {/* Compact Station Specs Strip */}
-          <View style={styles.specsStrip}>
-            <View style={styles.specCell}>
-              <Text style={styles.specLabel}>Capacity</Text>
-              <Text style={styles.specVal}>{ratedPowerLabel}</Text>
-            </View>
-            <View style={styles.stripDivider} />
-            <View style={styles.specCell}>
-              <Text style={styles.specLabel}>Tariff</Text>
-              <Text style={styles.specVal}>
-                {Math.round(Number(chargerData?.tariffRate || tariffRate || 125))} {curr}
-              </Text>
-            </View>
-            <View style={styles.stripDivider} />
-            <View style={styles.specCell}>
-              <Text style={styles.specLabel}>Status</Text>
-              <View style={styles.specStatusRow}>
-                <View style={[styles.dot, { backgroundColor: liveHeadlineStatus.color }]} />
-                <Text style={styles.specVal}>{liveHeadlineStatus.label}</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Framed Hero Stage */}
+        {/* Main Content (no top bar — status & station integrated into floating glass pill) */}
+        <View style={[styles.body, { paddingTop: headerTop, paddingBottom: bottomDockInset }]}>
+          {/* Unified Hero Stage: Inline Glass Pill + Charger Image + Gun Pills */}
           <View style={styles.heroChargerContainer}>
+            <GlassSurface intensity="clear" style={styles.heroSpecsRow}>
+              <View style={styles.specStatusRow}>
+                <View
+                  style={[
+                    styles.dot,
+                    {
+                      backgroundColor:
+                        isServerReachable === false
+                          ? UI.amber
+                          : isOnline
+                          ? UI.green
+                          : UI.red,
+                    },
+                  ]}
+                />
+                <Text style={styles.heroSpecText}>{CHARGER_ID}</Text>
+              </View>
+              <View style={styles.heroSpecDot} />
+              <Text style={styles.heroSpecText}>{ratedPowerLabel}</Text>
+              <View style={styles.heroSpecDot} />
+              <Text style={styles.heroSpecText}>
+                {Math.round(Number(chargerData?.tariffRate || tariffRate || 125))} {curr}/kWh
+              </Text>
+              {!isOnline && (
+                <>
+                  <View style={styles.heroSpecDot} />
+                  <Text style={[styles.heroSpecText, { color: isServerReachable === false ? UI.amber : UI.red }]}>
+                    {isServerReachable === false ? 'Server Offline' : 'Offline'}
+                  </Text>
+                </>
+              )}
+            </GlassSurface>
+
             <Image
               source={safeHeroImage}
               style={[styles.heroChargerImage, !isOnline && { opacity: 0.65 }]}
@@ -766,33 +761,47 @@ export default function HomeScreen() {
               allowDownscaling={false}
               transition={120}
             />
+
+            {!bothCarsAttached && !onlyCarAAttached && !onlyCarBAttached && (
+              <View style={styles.heroGunsRow}>
+                <GlassSurface interactive intensity="clear" style={styles.heroGunPill}>
+                  <TouchableOpacity
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}
+                    onPress={() => isOnline && router.push('/(tabs)/control')}
+                    activeOpacity={0.75}
+                  >
+                    <View style={[styles.dot, { backgroundColor: isOnline ? themeA.color : UI.muted }]} />
+                    <Text style={styles.gunCardName}>Gun A</Text>
+                    <Text style={styles.heroGunSub}>
+                      {isOnline ? `${themeA.label} · ${Number(powerA).toFixed(1)} kW` : 'Offline'}
+                    </Text>
+                  </TouchableOpacity>
+                </GlassSurface>
+                {!isSingleGun && (
+                  <GlassSurface interactive intensity="clear" style={styles.heroGunPill}>
+                    <TouchableOpacity
+                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%' }}
+                      onPress={() => isOnline && router.push('/(tabs)/control')}
+                      activeOpacity={0.75}
+                    >
+                      <View style={[styles.dot, { backgroundColor: isOnline ? themeB.color : UI.muted }]} />
+                      <Text style={styles.gunCardName}>Gun B</Text>
+                      <Text style={styles.heroGunSub}>
+                        {isOnline ? `${themeB.label} · ${Number(powerB).toFixed(1)} kW` : 'Offline'}
+                      </Text>
+                    </TouchableOpacity>
+                  </GlassSurface>
+                )}
+              </View>
+            )}
           </View>
 
           <View style={styles.bottomDashboard}>
             {!isOnline ? (
-              <View style={styles.standbyWrap}>
-                <View style={styles.gunsGrid}>
-                  <View style={styles.gunCard}>
-                    <View style={styles.gunCardTop}>
-                      <View style={[styles.dot, { backgroundColor: UI.muted }]} />
-                      <Text style={styles.gunCardName}>Gun A</Text>
-                    </View>
-                    <Text style={[styles.gunCardSub, { color: UI.muted }]}>Offline</Text>
-                  </View>
-                  {!isSingleGun && (
-                    <View style={styles.gunCard}>
-                      <View style={styles.gunCardTop}>
-                        <View style={[styles.dot, { backgroundColor: UI.muted }]} />
-                        <Text style={styles.gunCardName}>Gun B</Text>
-                      </View>
-                      <Text style={[styles.gunCardSub, { color: UI.muted }]}>Offline</Text>
-                    </View>
-                  )}
-                </View>
-
+              <GlassSurface style={styles.standbyUnifiedCard}>
                 {lastSessionCost > 0 && (
                   <TouchableOpacity
-                    style={styles.lastSessionCard}
+                    style={styles.standbySessionRow}
                     onPress={() => router.push('/(tabs)/history')}
                     activeOpacity={0.7}
                   >
@@ -808,7 +817,7 @@ export default function HomeScreen() {
                     </View>
                   </TouchableOpacity>
                 )}
-
+                {lastSessionCost > 0 && <View style={styles.cardHairline} />}
                 <View style={styles.quickActionsRow}>
                   <TouchableOpacity
                     onPress={() => {
@@ -830,7 +839,7 @@ export default function HomeScreen() {
                     <Text style={styles.quickSecondaryText}>History</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
+              </GlassSurface>
             ) : bothCarsAttached ? (
               <View style={styles.dualPanel}>
                 <View style={styles.dualColumns}>
@@ -922,44 +931,10 @@ export default function HomeScreen() {
             ) : onlyCarAAttached ? (
               renderSingleGunPanel('Gun A', themeA, costA, hasSocA, activeSocA, powerA, energyA, currentA, voltageA)
             ) : (
-              <View style={styles.standbyWrap}>
-                {/* Live Connector Cards */}
-                <View style={styles.gunsGrid}>
-                  <TouchableOpacity
-                    style={styles.gunCard}
-                    onPress={() => router.push('/(tabs)/control')}
-                    activeOpacity={0.75}
-                  >
-                    <View style={styles.gunCardTop}>
-                      <View style={[styles.dot, { backgroundColor: themeA.color }]} />
-                      <Text style={styles.gunCardName}>Gun A</Text>
-                    </View>
-                    <Text style={styles.gunCardSub}>
-                      {themeA.label} · {Number(powerA).toFixed(1)} kW
-                    </Text>
-                  </TouchableOpacity>
-
-                  {!isSingleGun && (
-                    <TouchableOpacity
-                      style={styles.gunCard}
-                      onPress={() => router.push('/(tabs)/control')}
-                      activeOpacity={0.75}
-                    >
-                      <View style={styles.gunCardTop}>
-                        <View style={[styles.dot, { backgroundColor: themeB.color }]} />
-                        <Text style={styles.gunCardName}>Gun B</Text>
-                      </View>
-                      <Text style={styles.gunCardSub}>
-                        {themeB.label} · {Number(powerB).toFixed(1)} kW
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                {/* Last Session Summary Card */}
+              <GlassSurface style={styles.standbyUnifiedCard}>
                 {lastSessionCost > 0 && (
                   <TouchableOpacity
-                    style={styles.lastSessionCard}
+                    style={styles.standbySessionRow}
                     onPress={() => router.push('/(tabs)/history')}
                     activeOpacity={0.75}
                   >
@@ -975,8 +950,7 @@ export default function HomeScreen() {
                     </View>
                   </TouchableOpacity>
                 )}
-
-                {/* Quick Action Row */}
+                {lastSessionCost > 0 && <View style={styles.cardHairline} />}
                 <View style={styles.quickActionsRow}>
                   <TouchableOpacity
                     style={styles.quickPrimaryBtn}
@@ -993,7 +967,7 @@ export default function HomeScreen() {
                     <Text style={styles.quickSecondaryText}>History</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
+              </GlassSurface>
             )}
           </View>
         </View>
@@ -1005,18 +979,17 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    zIndex: 10,
     backgroundColor: 'transparent',
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingTop: Platform.OS === 'ios' ? 54 : 32,
-    paddingBottom: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.56)',
-    borderBottomWidth: UI.hairline,
-    borderBottomColor: UI.glassBorder,
+    paddingBottom: 8,
+    backgroundColor: 'transparent',
   },
   brandRow: {
     flexDirection: 'row',
@@ -1058,9 +1031,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 16,
-    paddingVertical: 11,
-    paddingHorizontal: 10,
+    borderRadius: 22,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
   },
   specCell: {
     flex: 1,
@@ -1084,30 +1057,86 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   heroChargerContainer: {
-    width: '100%',
     flex: 1,
-    minHeight: 190,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: UI.glassBorder,
-    borderRadius: 24,
-    justifyContent: 'center',
+    zIndex: 2,
+    minHeight: 240,
+    marginHorizontal: -16,
+    backgroundColor: 'transparent',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
-    ...(Platform.OS === 'ios'
-      ? {
-          shadowColor: '#0F172A',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: 0.055,
-          shadowRadius: 22,
-        }
-      : {}),
+    paddingVertical: 4,
+  },
+  heroSpecsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.92)',
+  },
+  heroSpecText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: UI.text,
+    fontVariant: ['tabular-nums'],
+  },
+  heroSpecDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: UI.muted,
+  },
+  heroGunsRow: {
+    flexDirection: 'row',
+    width: '100%',
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  heroGunPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.92)',
+  },
+  heroGunSub: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: UI.subtext,
+    fontVariant: ['tabular-nums'],
+  },
+  standbyUnifiedCard: {
+    ...GLASS_CARD,
+    backgroundColor: 'rgba(255, 255, 255, 0.80)',
+    borderRadius: 22,
+    padding: 14,
+    gap: 12,
+  },
+  standbySessionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+  },
+  cardHairline: {
+    height: UI.hairline,
+    backgroundColor: UI.border,
   },
   heroChargerImage: {
     width: '100%',
-    height: '100%',
-    maxHeight: 280,
-    maxWidth: 400,
+    flex: 1,
+    minHeight: 200,
+    maxHeight: 360,
   },
   standbyWrap: {
     width: '100%',

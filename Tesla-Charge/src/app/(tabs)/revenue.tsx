@@ -22,6 +22,7 @@ import {
   GLASS_SEGMENT_BAR,
   GLASS_SEGMENT_ACTIVE,
   useHeaderTopPadding,
+  useBottomDockInset,
 } from '@/constants/theme';
 
 type TimeFilter = 'today' | 'week' | 'month' | 'year' | 'all';
@@ -44,6 +45,7 @@ interface MonthSummary {
 
 export default function RevenueScreen() {
   const headerTop = useHeaderTopPadding();
+  const bottomDockInset = useBottomDockInset();
   const { chargerId: configuredId, user } = useAuth();
   const CHARGER_ID = (configuredId || user?.stationId || user?.defaultChargerId || '')
     .trim()
@@ -305,7 +307,7 @@ export default function RevenueScreen() {
         </View>
 
         <PullScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingBottom: bottomDockInset }]}
           nestedScrollEnabled
           showsVerticalScrollIndicator={false}
         >
@@ -439,12 +441,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingTop: Platform.OS === 'ios' ? 54 : 32,
-    paddingBottom: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.56)',
-    borderBottomWidth: UI.hairline,
-    borderBottomColor: UI.glassBorder,
+    paddingBottom: 8,
+    backgroundColor: 'transparent',
   },
   topTitle: {
     fontSize: 22,

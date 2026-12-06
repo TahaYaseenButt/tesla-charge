@@ -34,7 +34,7 @@ export function GlassSurface({
         glassEffectStyle={intensity === 'clear' ? 'clear' : 'regular'}
         isInteractive={interactive}
         colorScheme="light"
-        style={[styles.nativeBase, style]}
+        style={[styles.nativeBase, style, { backgroundColor: 'transparent' }]}
         {...rest}
       >
         {children}
@@ -52,6 +52,7 @@ export function GlassSurface({
       ]}
       {...rest}
     >
+      <View pointerEvents="none" style={styles.topSpecularRim} />
       {children}
     </View>
   );
@@ -63,7 +64,7 @@ export function GlassSurface({
  */
 export function AmbientGlassBackdrop() {
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 0, elevation: 0, overflow: 'hidden' }]}>
       <View style={styles.baseCanvas} />
       <View style={styles.orbTopRight} />
       <View style={styles.orbCenterLeft} />
@@ -77,23 +78,32 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fallbackBase: {
-    backgroundColor: UI.surface,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
     borderWidth: 1,
-    borderColor: UI.glassBorder,
+    borderColor: 'rgba(255, 255, 255, 0.94)',
     ...(Platform.OS === 'ios'
       ? {
           shadowColor: '#0F172A',
-          shadowOffset: { width: 0, height: 8 },
-          shadowOpacity: 0.06,
-          shadowRadius: 20,
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: 0.07,
+          shadowRadius: 22,
         }
       : {}),
   },
+  topSpecularRim: {
+    position: 'absolute',
+    top: 0,
+    left: 12,
+    right: 12,
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+  },
   fallbackStrong: {
-    backgroundColor: UI.surfaceStrong,
+    backgroundColor: 'rgba(255, 255, 255, 0.86)',
   },
   fallbackClear: {
-    backgroundColor: 'rgba(255, 255, 255, 0.58)',
+    backgroundColor: 'rgba(255, 255, 255, 0.52)',
   },
   baseCanvas: {
     position: 'absolute',
@@ -101,33 +111,33 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: UI.bg,
+    backgroundColor: '#EEF3FA',
   },
   orbTopRight: {
     position: 'absolute',
-    top: -90,
-    right: -70,
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: 'rgba(0, 122, 255, 0.065)',
+    top: -80,
+    right: -60,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: 'rgba(0, 122, 255, 0.11)',
   },
   orbCenterLeft: {
     position: 'absolute',
-    top: '34%',
-    left: -100,
-    width: 250,
-    height: 250,
-    borderRadius: 125,
-    backgroundColor: 'rgba(52, 199, 89, 0.045)',
+    top: '30%',
+    left: -90,
+    width: 270,
+    height: 270,
+    borderRadius: 135,
+    backgroundColor: 'rgba(52, 199, 89, 0.085)',
   },
   orbBottomRight: {
     position: 'absolute',
-    bottom: -80,
-    right: -60,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    backgroundColor: 'rgba(99, 102, 241, 0.045)',
+    bottom: -70,
+    right: -50,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: 'rgba(99, 102, 241, 0.08)',
   },
 });

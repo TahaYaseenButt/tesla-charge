@@ -262,18 +262,19 @@ const styles = StyleSheet.create({
   pageWrapper: {
     flex: 1,
     height: '100%',
+    overflow: 'hidden',
   },
   dockOuter: {
     position: 'absolute',
-    left: 18,
-    right: 18,
+    left: 16,
+    right: 16,
     alignItems: 'center',
   },
   bottomTabBar: {
     width: '100%',
     maxWidth: 440,
-    height: 60,
-    borderRadius: 30,
+    height: 62,
+    borderRadius: 31,
     paddingHorizontal: 6,
     paddingVertical: 5,
     flexDirection: 'row',
@@ -285,22 +286,24 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'ios'
       ? {
           shadowColor: '#0F172A',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: 0.1,
-          shadowRadius: 24,
+          shadowOffset: { width: 0, height: 12 },
+          shadowOpacity: 0.12,
+          shadowRadius: 26,
         }
       : {}),
   },
   tabBtn: {
     flex: 1,
     height: '100%',
-    borderRadius: 24,
+    borderRadius: 25,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
   },
   tabBtnActive: {
-    backgroundColor: 'rgba(0, 122, 255, 0.10)',
+    backgroundColor: 'rgba(0, 122, 255, 0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0, 122, 255, 0.20)',
   },
   tabLabel: {
     fontSize: 10,

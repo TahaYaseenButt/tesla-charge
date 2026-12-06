@@ -23,6 +23,7 @@ import {
 } from '@/services/control';
 import { apiRequest } from '@/config/api';
 import { SwipeableTabScreen, PullScrollView } from '@/components/SwipeableTabScreen';
+import { GlassSurface } from '@/components/ui/GlassSurface';
 import {
   UI,
   GLASS_CARD,
@@ -30,6 +31,7 @@ import {
   GLASS_SEGMENT_BAR,
   GLASS_SEGMENT_ACTIVE,
   useHeaderTopPadding,
+  useBottomDockInset,
 } from '@/constants/theme';
 
 const STATUS_DOTS: Record<string, { color: string; label: string }> = {
@@ -72,6 +74,7 @@ const DC_240KW_PRESETS = [30, 60, 120, 180, 240];
 
 export default function ControlScreen() {
   const headerTop = useHeaderTopPadding();
+  const bottomDockInset = useBottomDockInset();
   const { chargerId, chargerModel, tariffRate, user } = useAuth();
   const currency = 'PKR';
   const CHARGER_ID = (chargerId || '').trim().toLowerCase();
@@ -420,7 +423,7 @@ export default function ControlScreen() {
         </View>
 
         <PullScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { paddingBottom: bottomDockInset }]}
           nestedScrollEnabled
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -515,7 +518,7 @@ export default function ControlScreen() {
           <View style={styles.divider} />
 
           {/* Dynamic Per-Gun Power Control (AC 1-Phase/3-Phase & DC 30/60/240 kW) */}
-          <View style={styles.acPowerCard}>
+          <GlassSurface style={styles.acPowerCard}>
             <View style={styles.acPowerHeader}>
               <Text style={styles.acPowerTitle}>Set Power</Text>
               <View style={styles.acPhasePill}>
@@ -530,7 +533,7 @@ export default function ControlScreen() {
                 </Text>
               </View>
             </View>
-            <View style={styles.chipsRow}>
+            <View style={styles.powerChipsRow}>
               {is21kW
                 ? (
                   <>
@@ -539,7 +542,7 @@ export default function ControlScreen() {
                       return (
                         <TouchableOpacity
                           key={`${isAcSinglePhase ? '1p' : '3p'}-${preset.amps}`}
-                          style={[styles.chip, isSelected && styles.chipActive, powerLoading && { opacity: 0.6 }]}
+                          style={[styles.powerChip, isSelected && styles.chipActive, powerLoading && { opacity: 0.6 }]}
                           onPress={() => handleSelectAcPower(`${preset.amps} A`, preset.amps)}
                           disabled={powerLoading}
                           activeOpacity={0.7}
@@ -552,7 +555,7 @@ export default function ControlScreen() {
                     })}
                     <TouchableOpacity
                       style={[
-                        styles.chip,
+                        styles.powerChip,
                         (isCustomAcAmps || !acPowerPresets.some((p) => p.amps === selectedAcAmps)) && styles.chipActive,
                         powerLoading && { opacity: 0.6 },
                       ]}
@@ -581,7 +584,7 @@ export default function ControlScreen() {
                       return (
                         <TouchableOpacity
                           key={`dc-${activeGunId}-${kw}`}
-                          style={[styles.chip, isSelected && styles.chipActive, powerLoading && { opacity: 0.6 }]}
+                          style={[styles.powerChip, isSelected && styles.chipActive, powerLoading && { opacity: 0.6 }]}
                           onPress={() => handleSelectDcPower(kw)}
                           disabled={powerLoading}
                           activeOpacity={0.7}
@@ -594,7 +597,7 @@ export default function ControlScreen() {
                     })}
                     <TouchableOpacity
                       style={[
-                        styles.chip,
+                        styles.powerChip,
                         (isCustomDcPower || !dcPowerPresets.includes(activeDcKw)) && styles.chipActive,
                         powerLoading && { opacity: 0.6 },
                       ]}
@@ -675,7 +678,7 @@ export default function ControlScreen() {
                 <Text style={styles.acPowerHint}>Applying limit...</Text>
               </View>
             )}
-          </View>
+          </GlassSurface>
 
           {/* Action Controls */}
           {!isCharging ? (
@@ -824,12 +827,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingTop: Platform.OS === 'ios' ? 54 : 32,
-    paddingBottom: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.56)',
-    borderBottomWidth: UI.hairline,
-    borderBottomColor: UI.glassBorder,
+    paddingBottom: 8,
+    backgroundColor: 'transparent',
   },
   topTitle: {
     fontSize: 22,
@@ -849,8 +850,8 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingBottom: 108,
-    gap: 18,
+    paddingBottom: 112,
+    gap: 16,
   },
   segmentedBar: {
     ...GLASS_SEGMENT_BAR,
@@ -882,12 +883,10 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   heroSection: {
-    ...GLASS_CARD,
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 18,
-    paddingHorizontal: 14,
-    borderRadius: 22,
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
   },
   statusPill: {
     ...GLASS_PILL,
@@ -1000,8 +999,26 @@ const styles = StyleSheet.create({
   },
   chip: {
     ...GLASS_PILL,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    flexGrow: 1,
+    minWidth: '18%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  powerChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  powerChip: {
+    ...GLASS_PILL,
+    flexBasis: '30%',
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
   },
   chipActive: {
     backgroundColor: UI.blue,

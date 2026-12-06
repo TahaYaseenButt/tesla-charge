@@ -13,6 +13,11 @@ export function useHeaderTopPadding(): number {
   return Math.max(insets.top, minSystemTop) + 10;
 }
 
+export function useBottomDockInset(): number {
+  const insets = useSafeAreaInsets();
+  return Math.max(insets.bottom, 10) + 6 + 62 + 16;
+}
+
 const iosCardShadow: ViewStyle =
   Platform.OS === 'ios'
     ? {
@@ -34,12 +39,12 @@ const iosPillShadow: ViewStyle =
     : {};
 
 export const UI = {
-  bg: '#F2F5FA',
-  surface: 'rgba(255, 255, 255, 0.74)',
-  surfaceStrong: 'rgba(255, 255, 255, 0.90)',
+  bg: '#EEF3FA',
+  surface: 'rgba(255, 255, 255, 0.68)',
+  surfaceStrong: 'rgba(255, 255, 255, 0.86)',
   surfacePressed: 'rgba(255, 255, 255, 0.94)',
-  glassBorder: 'rgba(255, 255, 255, 0.94)',
-  glassOutline: 'rgba(15, 23, 42, 0.06)',
+  glassBorder: 'rgba(255, 255, 255, 0.92)',
+  glassOutline: 'rgba(15, 23, 42, 0.07)',
   border: 'rgba(15, 23, 42, 0.07)',
   text: '#0F172A',
   subtext: '#64748B',
@@ -49,7 +54,7 @@ export const UI = {
   amber: '#FF9500',
   red: '#FF3B30',
   hairline: StyleSheet.hairlineWidth,
-  radius: 18,
+  radius: 22,
   pill: 999,
 } as const;
 
@@ -135,5 +140,5 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 82, android: 86 }) ?? 80;
+export const BottomTabInset = Platform.select({ ios: 112, android: 124 }) ?? 112;
 export const MaxContentWidth = 800;

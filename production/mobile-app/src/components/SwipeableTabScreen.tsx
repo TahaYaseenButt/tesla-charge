@@ -282,7 +282,7 @@ export function SwipeableTabScreen({
               </Text>
             </TouchableOpacity>
           )}
-          {children}
+          <View style={{ flex: 1, zIndex: 10 }}>{children}</View>
         </Animated.View>
       </View>
     </PullRefreshContext.Provider>
