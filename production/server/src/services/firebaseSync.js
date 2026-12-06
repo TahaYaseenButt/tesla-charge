@@ -1130,7 +1130,10 @@ export async function getChargerLiveState(chargePointId) {
       const baseKwh = Number(tx.energyDeliveredKwh || 0);
       const rate = Number(tx.tariffRate || chargerTariff || 125);
       const lastTs = tx.lastTelemetryAt || tel?.updatedAt || tx.updatedAt;
-      const elapsedSec = lastTs ? Math.max(0, Math.min(30, (nowMs - new Date(lastTs).getTime()) / 1000)) : 0;
+      const hbMs = live.lastHeartbeat ? new Date(live.lastHeartbeat).getTime() : 0;
+      const isChargerAlive = live.status === "Online" && (hbMs > 0 ? (nowMs - hbMs) < 180000 : true);
+      const maxInterpSec = isChargerAlive ? 600 : 30;
+      const elapsedSec = lastTs ? Math.max(0, Math.min(maxInterpSec, (nowMs - new Date(lastTs).getTime()) / 1000)) : 0;
       const liveKwh = isLiveCharging ? Number((baseKwh + (pKw * elapsedSec) / 3600).toFixed(3)) : baseKwh;
       const liveCost = Number((liveKwh * rate).toFixed(2));
       return {
