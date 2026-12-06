@@ -1455,6 +1455,19 @@
       document.getElementById('modal-title').textContent = c.id;
       document.getElementById('input-tariff-rate').value = c.tariffRate || 125;
       const isAc = isAcCharger(c);
+      const isSingleGun = isAc || String(c.category || '').toLowerCase() === '30kw' || String(c.model || '').toLowerCase().includes('30kw') || Object.keys(c.connectors || {}).length === 1;
+      const gunSelect = document.getElementById('modal-gun-select');
+      if (gunSelect) {
+        if (isSingleGun) {
+          gunSelect.innerHTML = `<option value="1">Gun A (1)</option>`;
+          gunSelect.value = '1';
+          gunSelect.disabled = true;
+        } else {
+          gunSelect.innerHTML = `<option value="1">Gun A (1)</option><option value="2">Gun B (2)</option><option value="0">Station (0)</option>`;
+          gunSelect.value = '1';
+          gunSelect.disabled = false;
+        }
+      }
       const isSinglePhase = isAc && String(c.hardwareModel || '').toUpperCase().includes('SINGLE');
       const phaseBadge = document.getElementById('modal-phase-badge');
       const limitInput = document.getElementById('input-power-limit');
