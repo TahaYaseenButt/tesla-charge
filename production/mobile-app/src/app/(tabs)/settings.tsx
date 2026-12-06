@@ -352,7 +352,7 @@ export default function SettingsScreen() {
               <Text style={styles.rowLabel}>Server</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: lastHeartbeat || isOnline ? UI.green : UI.amber }} />
-                <Text numberOfLines={1} style={[styles.rowValue, { maxWidth: undefined }]}>
+                <Text numberOfLines={1} style={[styles.rowValue, { maxWidth: undefined, color: lastHeartbeat || isOnline ? UI.green : UI.amber }]}>
                   {lastHeartbeat || isOnline ? 'Connected' : 'Checking...'}
                 </Text>
               </View>
