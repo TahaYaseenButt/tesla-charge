@@ -11,6 +11,79 @@ import { getKarachiIso, getKarachiDateString, getClockStatus, syncTrueInternetTi
 export const apiRouter = express.Router();
 
 /**
+ * GET /api/admin/users
+ * Returns all logged-in/registered users paired with their OCPP charger ID, model, and live status
+ */
+apiRouter.get("/admin/users", async (_req, res) => {
+  try {
+    const snap = await getDocs(collection(db, "users"));
+    const localSnap = getLocalDbSnapshot();
+    const localChargers = localSnap.chargers || {};
+    const localLive = localSnap.live || {};
+    const connectedIds = new Set(ocppServer.getConnectedChargers().map((c) => c.chargePointId.toLowerCase()));
+
+    const users = snap.docs
+      .map((d) => {
+        const u = d.data() || {};
+        const uid = u.uid || d.id;
+        const chargerId = String(u.defaultChargerId || u.stationId || u.lastUsedChargerId || "").trim();
+        const cleanChargerId = chargerId.toLowerCase();
+        const chMeta = localChargers[cleanChargerId] || {};
+        const chLive = localLive[cleanChargerId] || {};
+
+        const model =
+          u.defaultChargerModel ||
+          chMeta.model ||
+          chMeta.displayModel ||
+          chLive.model ||
+          (chMeta.powerRatingKw ? `${chMeta.powerRatingKw}kW` : "") ||
+          "--";
+
+        const isOnline = Boolean(
+          cleanChargerId &&
+            (connectedIds.has(cleanChargerId) || chLive.status === "Online")
+        );
+
+        const providers = Array.isArray(u.authProviders) ? u.authProviders : [];
+        const authProvider =
+          u.authProvider ||
+          (providers.includes("google.com") && !providers.includes("password") ? "google" : "email");
+
+        return {
+          uid,
+          email: u.email || "--",
+          displayName: u.displayName || "",
+          role: u.role || "driver",
+          authProvider,
+          chargerId: chargerId || "--",
+          stationId: u.stationId || "",
+          model,
+          chargerOnline: cleanChargerId ? isOnline : false,
+          setupCompleted: Boolean(u.setupCompleted),
+          hasPushToken: Boolean(u.pushToken),
+          lastLoginAt: u.lastLoginAt || null,
+          pushTokenUpdatedAt: u.pushTokenUpdatedAt || null,
+          createdAt: u.createdAt || null,
+        };
+      })
+      .sort((a, b) => {
+        const ta = new Date(a.lastLoginAt || a.pushTokenUpdatedAt || a.createdAt || 0).getTime();
+        const tb = new Date(b.lastLoginAt || b.pushTokenUpdatedAt || b.createdAt || 0).getTime();
+        return tb - ta;
+      });
+
+    return res.json({
+      success: true,
+      serverTime: getKarachiIso(),
+      count: users.length,
+      users,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
  * GET /api/chargers/:chargePointId/logs
  * Returns live OCPP logs filtered for a specific charger
  */

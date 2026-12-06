@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Users &amp; Charger Mapping — Tesla Charge Admin</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+    }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .brand .sub { font-size: 12px; color: var(--muted); }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button, a.btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover, a.btn:hover { border-color: var(--accent); color: #fff; }
+    button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    button.primary:hover { background: #0369a1; }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      padding: 16px 20px 0;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+
+    .container { max-width: 1400px; margin: 16px auto 40px; padding: 0 20px; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    input, select {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .search-input { min-width: 280px; }
+
+    .table-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .table-scroll { overflow-x: auto; max-height: 72vh; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 11px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      background: #0f172a;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    tr:hover td { background: rgba(148, 163, 184, 0.06); }
+    .user-name { font-weight: 600; color: #fff; }
+    .user-email { font-size: 12px; color: var(--accent); }
+    .user-uid { font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-online { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+    .badge-offline { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
+    .badge-google { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+    .badge-email { background: rgba(168, 85, 247, 0.16); color: #c084fc; }
+    .badge-warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .charger-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 12px;
+      color: #fff;
+    }
+    .model-pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">USR</div>
+      <div>
+        <h1>Logged-In Users &amp; OCPP Charger Mapping</h1>
+        <div class="sub">tesla-charge.online &bull; Firebase Auth Users, Assigned OCPP IDs &amp; Charger Models</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="refreshBtn" class="primary">Refresh</button>
+      <button id="exportCsvBtn">Export CSV</button>
+      <a class="btn" href="/local-db">Local DB</a>
+      <a class="btn" href="/charger-logs?id=charger1">FTP Logs</a>
+      <a class="btn" href="/">Admin Portal</a>
+    </div>
+  </header>
+
+  <div class="stats-bar">
+    <div class="stat-card"><div class="stat-label">Total Logged-In Users</div><div class="stat-val" id="statUsers">--</div></div>
+    <div class="stat-card"><div class="stat-label">Unique OCPP Chargers</div><div class="stat-val" id="statChargers">--</div></div>
+    <div class="stat-card"><div class="stat-label">Google Sign-Ins</div><div class="stat-val" id="statGoogle">--</div></div>
+    <div class="stat-card"><div class="stat-label">Email Sign-Ins</div><div class="stat-val" id="statEmail">--</div></div>
+    <div class="stat-card"><div class="stat-label">Last Updated (PKT)</div><div class="stat-val" style="font-size:14px;" id="statUpdated">--</div></div>
+  </div>
+
+  <div class="container">
+    <div class="toolbar">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input id="searchInput" class="search-input" type="text" placeholder="Search email, name, UID, charger ID, or model..." />
+        <select id="filterSelect">
+          <option value="all">All Users</option>
+          <option value="online">Assigned Charger Online</option>
+          <option value="google">Google Sign-In</option>
+          <option value="email">Email Sign-In</option>
+          <option value="incomplete">Setup Incomplete</option>
+        </select>
+      </div>
+      <span id="summaryText" style="font-size:12px;color:var(--muted);">Loading...</span>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Auth Method</th>
+              <th>OCPP Charger ID</th>
+              <th>Charger Model</th>
+              <th>Charger Status</th>
+              <th>Setup</th>
+              <th>Last Login / Activity (PKT)</th>
+            </tr>
+          </thead>
+          <tbody id="usersBody">
+            <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">Loading users...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allUsers = [];
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function fmtPKT(ts) {
+      if (!ts) return "--";
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return String(ts);
+      return new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Asia/Karachi",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      }).format(d) + " PKT";
+    }
+
+    function getFiltered() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const f = document.getElementById("filterSelect").value;
+      return allUsers.filter((u) => {
+        if (f === "online" && !u.chargerOnline) return false;
+        if (f === "google" && u.authProvider !== "google") return false;
+        if (f === "email" && u.authProvider === "google") return false;
+        if (f === "incomplete" && u.setupCompleted) return false;
+        if (!q) return true;
+        return [u.email, u.displayName, u.uid, u.chargerId, u.model, u.stationId].some((v) =>
+          String(v || "").toLowerCase().includes(q)
+        );
+      });
+    }
+
+    function render() {
+      const list = getFiltered();
+      document.getElementById("summaryText").textContent = `Showing ${list.length} of ${allUsers.length} users`;
+      const tbody = document.getElementById("usersBody");
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">No matching users found.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map((u) => {
+        const authBadge = u.authProvider === "google"
+          ? `<span class="badge badge-google">Google</span>`
+          : `<span class="badge badge-email">Email</span>`;
+        const statusBadge = u.chargerId === "--"
+          ? `<span class="badge badge-offline">Unassigned</span>`
+          : u.chargerOnline
+            ? `<span class="badge badge-online"><span class="dot"></span>Online</span>`
+            : `<span class="badge badge-offline"><span class="dot"></span>Offline</span>`;
+        const setupBadge = u.setupCompleted
+          ? `<span class="badge badge-online">Ready</span>`
+          : `<span class="badge badge-warn">Pending</span>`;
+        const lastTs = u.lastLoginAt || u.pushTokenUpdatedAt || u.createdAt;
+        const chargerCell = u.chargerId !== "--"
+          ? `<a href="/charger-logs?id=${encodeURIComponent(u.chargerId)}" style="color:var(--accent);text-decoration:none;" title="Open FTP Logs for ${escapeHtml(u.chargerId)}"><span class="charger-pill">${escapeHtml(u.chargerId)}</span></a>`
+          : `<span style="color:var(--muted);">--</span>`;
+
+        return `
+          <tr>
+            <td>
+              ${u.displayName ? `<div class="user-name">${escapeHtml(u.displayName)}</div>` : ""}
+              <div class="user-email">${escapeHtml(u.email)}</div>
+              <div class="user-uid">${escapeHtml(u.uid)}</div>
+            </td>
+            <td>${authBadge}</td>
+            <td>${chargerCell}</td>
+            <td><span class="model-pill">${escapeHtml(u.model || "--")}</span></td>
+            <td>${statusBadge}</td>
+            <td>${setupBadge}</td>
+            <td style="font-size:12px;color:var(--muted);">${escapeHtml(fmtPKT(lastTs))}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function loadUsers() {
+      try {
+        const res = await fetch("/api/admin/users");
+        const data = await res.json();
+        if (!data.success) return;
+        allUsers = data.users || [];
+
+        const uniqueChargers = new Set(allUsers.map((u) => u.chargerId).filter((c) => c && c !== "--"));
+        const googleCount = allUsers.filter((u) => u.authProvider === "google").length;
+        const emailCount = allUsers.length - googleCount;
+
+        document.getElementById("statUsers").textContent = allUsers.length;
+        document.getElementById("statChargers").textContent = uniqueChargers.size;
+        document.getElementById("statGoogle").textContent = googleCount;
+        document.getElementById("statEmail").textContent = emailCount;
+        document.getElementById("statUpdated").textContent = String(data.serverTime || "").replace("T", " ").slice(0, 19);
+        render();
+      } catch (err) {
+        document.getElementById("usersBody").innerHTML = `<tr><td colspan="7" style="color:var(--red);padding:20px;">Error: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const list = getFiltered();
+      const rows = [["UID", "Name", "Email", "AuthProvider", "OCPPChargerID", "Model", "Online", "SetupCompleted", "LastActive"]];
+      for (const u of list) {
+        rows.push([
+          u.uid,
+          u.displayName || "",
+          u.email,
+          u.authProvider,
+          u.chargerId,
+          u.model,
+          u.chargerOnline ? "Online" : "Offline",
+          u.setupCompleted ? "Yes" : "No",
+          u.lastLoginAt || u.pushTokenUpdatedAt || u.createdAt || "",
+        ]);
+      }
+      const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `tesla-charge-users-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    });
+
+    document.getElementById("searchInput").addEventListener("input", render);
+    document.getElementById("filterSelect").addEventListener("change", render);
+    document.getElementById("refreshBtn").addEventListener("click", loadUsers);
+
+    loadUsers();
+    setInterval(loadUsers, 15000);
+  </script>
+</body>
+</html>

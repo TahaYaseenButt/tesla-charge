@@ -46,6 +46,11 @@ app.get("/charger-logs", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "charger-logs.html"));
 });
 
+// Separate Admin Users & Charger Mapping Page
+app.get(["/users", "/admin/users"], (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "users.html"));
+});
+
 // HTTPS OAuth Callback Bounce for Mobile Apps (Google OAuth 2.0 compliant)
 app.get("/auth/google-callback", (_req, res) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
