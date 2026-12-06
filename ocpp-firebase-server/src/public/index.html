@@ -1299,8 +1299,12 @@
 
         const power1 = isOnline ? Number(c1.powerKw || 0).toFixed(1) : '0.0';
         const power2 = isOnline ? Number(c2.powerKw || 0).toFixed(1) : '0.0';
-        const energy1 = isOnline ? Number(c1.energyKwh || 0).toFixed(2) : '0.00';
-        const energy2 = isOnline ? Number(c2.energyKwh || 0).toFixed(2) : '0.00';
+        const sessKwh1 = c1.activeTx ? Number(c1.activeTx.energyDeliveredKwh || 0).toFixed(2) : null;
+        const sessKwh2 = c2.activeTx ? Number(c2.activeTx.energyDeliveredKwh || 0).toFixed(2) : null;
+        const sessCost1 = c1.activeTx ? Math.round(Number(c1.activeTx.cost ?? (Number(c1.activeTx.energyDeliveredKwh || 0) * (c1.activeTx.tariffRate || c.tariffRate || 125)))) : 0;
+        const sessCost2 = c2.activeTx ? Math.round(Number(c2.activeTx.cost ?? (Number(c2.activeTx.energyDeliveredKwh || 0) * (c2.activeTx.tariffRate || c.tariffRate || 125)))) : 0;
+        const energy1 = isOnline ? (sessKwh1 ?? '0.00') : '0.00';
+        const energy2 = isOnline ? (sessKwh2 ?? '0.00') : '0.00';
         const isPluggedA = isOnline && ['Charging', 'Preparing', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'].includes(status1);
         const isPluggedB = isOnline && !isSingleGun && ['Charging', 'Preparing', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'].includes(status2);
         const soc1 = isPluggedA ? c1.soc : null;
@@ -1366,7 +1370,7 @@
                     <span class="h-2 w-2 rounded-full" style="background-color: ${theme1.color};"></span>
                     <span class="text-xs font-semibold">Gun A · ${theme1.label}</span>
                   </div>
-                  <span class="text-xs font-bold tabular ${isOnline ? '' : 'text-[#A3A3A3]'}">${isOnline ? `${power1} kW · ${energy1} kWh` : '--'}</span>
+                  <span class="text-xs font-bold tabular ${isOnline ? '' : 'text-[#A3A3A3]'}">${isOnline ? `${power1} kW · ${energy1} kWh${sessKwh1 ? ` · ${sessCost1.toLocaleString()} PKR` : ''}` : '--'}</span>
                 </div>
               ` : `
                 <div class="grid grid-cols-2 gap-2 mb-4 ${isOnline ? '' : 'opacity-65'}">
@@ -1377,6 +1381,7 @@
                       ${soc1 ? `<span class="ml-auto text-[11px] font-bold">${soc1}%</span>` : ''}
                     </div>
                     <div class="text-xs font-bold tabular ${isOnline ? '' : 'text-[#A3A3A3]'}">${isOnline ? `${power1} kW · ${energy1} kWh` : 'Offline'}</div>
+                    ${isOnline && sessKwh1 ? `<div class="text-[11px] font-bold text-[#059669] tabular mt-0.5">${sessCost1.toLocaleString()} PKR</div>` : ''}
                   </div>
                   <div class="bg-[#F5F5F5] rounded-xl p-3">
                     <div class="flex items-center gap-1.5 mb-1">
@@ -1385,6 +1390,7 @@
                       ${soc2 ? `<span class="ml-auto text-[11px] font-bold">${soc2}%</span>` : ''}
                     </div>
                     <div class="text-xs font-bold tabular ${isOnline ? '' : 'text-[#A3A3A3]'}">${isOnline ? `${power2} kW · ${energy2} kWh` : 'Offline'}</div>
+                    ${isOnline && sessKwh2 ? `<div class="text-[11px] font-bold text-[#059669] tabular mt-0.5">${sessCost2.toLocaleString()} PKR</div>` : ''}
                   </div>
                 </div>
               `}
@@ -1752,18 +1758,25 @@
       const c1 = selectedCharger.connectors?.['1'] || {};
       const c2 = selectedCharger.connectors?.['2'] || {};
 
+      const tx1 = c1.activeTx || null;
+      const tx2 = c2.activeTx || null;
+      const e1 = tx1 ? Number(tx1.energyDeliveredKwh || 0) : Number(c1.energyKwh || 0);
+      const e2 = tx2 ? Number(tx2.energyDeliveredKwh || 0) : Number(c2.energyKwh || 0);
+      const activeTx = tx1 || tx2 || null;
+      const activeCost = activeTx ? Math.round(Number(activeTx.cost ?? (Number(activeTx.energyDeliveredKwh || 0) * (activeTx.tariffRate || selectedCharger.tariffRate || 125)))) : 0;
+
       document.getElementById('tele-v1').textContent = `${Math.round(c1.voltage || 0)} V`;
       document.getElementById('tele-i1').textContent = `${Number(c1.current || 0).toFixed(1)} A`;
       document.getElementById('tele-p1').textContent = `${Number(c1.powerKw || 0).toFixed(1)} kW`;
-      document.getElementById('tele-e1').textContent = `${Number(c1.energyKwh || 0).toFixed(2)} kWh`;
+      document.getElementById('tele-e1').textContent = `${e1.toFixed(2)} kWh${tx1 ? ' (session)' : ''}`;
 
       document.getElementById('tele-v2').textContent = `${Math.round(c2.voltage || 0)} V`;
       document.getElementById('tele-i2').textContent = `${Number(c2.current || 0).toFixed(1)} A`;
       document.getElementById('tele-p2').textContent = `${Number(c2.powerKw || 0).toFixed(1)} kW`;
-      document.getElementById('tele-e2').textContent = `${Number(c2.energyKwh || 0).toFixed(2)} kWh`;
+      document.getElementById('tele-e2').textContent = `${e2.toFixed(2)} kWh${tx2 ? ' (session)' : ''}`;
 
       document.getElementById('tele-hb').textContent = selectedCharger.lastHeartbeat ? new Date(selectedCharger.lastHeartbeat).toLocaleTimeString() : '--';
-      document.getElementById('tele-tx').textContent = c1.activeTx?.transactionId || c2.activeTx?.transactionId || '--';
+      document.getElementById('tele-tx').textContent = activeTx?.transactionId ? `#${activeTx.transactionId} · ${activeCost.toLocaleString()} PKR` : '--';
       document.getElementById('tele-ip').textContent = selectedCharger.clientIp || '--';
       document.getElementById('tele-ws').textContent = selectedCharger.isOnline ? 'Online' : 'Offline';
     }
