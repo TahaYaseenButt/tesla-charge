@@ -50,6 +50,7 @@ const PRESETS: Record<LimitMode, number[]> = {
   time: [30, 45, 60, 120],
   energy: [10, 20, 35, 50],
   price: [500, 1000, 2000, 3500],
+  soc: [80, 85, 90, 100],
 };
 
 const AC_SINGLE_PHASE_PRESETS = [
@@ -684,12 +685,13 @@ export default function ControlScreen() {
           {!isCharging ? (
             <View style={styles.controlsGroup}>
               <View style={styles.segmentedBar}>
-                {(['full', 'time', 'energy', 'price'] as LimitMode[]).map((mode) => {
+                {(['full', 'time', 'energy', 'price', ...(is21kW ? [] : ['soc'])] as LimitMode[]).map((mode) => {
                   const labels: Record<LimitMode, string> = {
                     full: 'Full',
                     time: 'Time',
                     energy: 'kWh',
                     price: currency,
+                    soc: 'SoC %',
                   };
                   const active = limitMode === mode;
                   return (
@@ -715,8 +717,8 @@ export default function ControlScreen() {
                       const label =
                         limitMode === 'time'
                           ? `${val}m`
-                          : limitMode === 'energy'
-                          ? `${val}`
+                          : limitMode === 'soc'
+                          ? `${val}%`
                           : `${val}`;
                       return (
                         <TouchableOpacity
@@ -747,7 +749,7 @@ export default function ControlScreen() {
                     <TextInput
                       style={styles.customInput}
                       keyboardType="numeric"
-                      placeholder="0"
+                      placeholder={limitMode === 'soc' ? '10–100 %' : '0'}
                       placeholderTextColor={UI.muted}
                       value={customInput}
                       onChangeText={setCustomInput}

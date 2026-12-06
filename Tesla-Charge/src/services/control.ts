@@ -4,11 +4,11 @@ import {
   saveLocalActiveTx,
 } from './storage';
 
-export type LimitMode = 'full' | 'time' | 'energy' | 'price';
+export type LimitMode = 'full' | 'time' | 'energy' | 'price' | 'soc';
 
 export interface ChargingLimit {
   mode: LimitMode;
-  targetValue: number; // minutes for time, kWh for energy, PKR for price, 100 for full
+  targetValue: number; // minutes for time, kWh for energy, PKR for price, % for soc, 100 for full
   targetKwh?: number | null;
 }
 
@@ -91,6 +91,7 @@ export async function startChargingSession(
   let computedTargetKwh: number | null = null;
   let targetPrice: number | null = null;
   let targetMinutes: number | null = null;
+  let targetSoc: number | null = null;
   const effectiveRate = tariffRate && tariffRate > 0 ? tariffRate : 125.0;
 
   if (limit.mode === 'energy') {
@@ -101,6 +102,8 @@ export async function startChargingSession(
   } else if (limit.mode === 'time') {
     targetMinutes = limit.targetValue;
     computedTargetKwh = Number(((11 * limit.targetValue) / 60).toFixed(2));
+  } else if (limit.mode === 'soc') {
+    targetSoc = Math.max(10, Math.min(100, Math.round(limit.targetValue)));
   }
 
   const confirmation = await dispatchCommandWithConfirmation(
@@ -113,6 +116,7 @@ export async function startChargingSession(
       targetKwh: computedTargetKwh,
       targetPrice,
       targetMinutes,
+      targetSoc,
       limitMode: limit.mode,
       limitValue: limit.targetValue,
     },
@@ -139,6 +143,7 @@ export async function startChargingSession(
     targetPrice,
     targetMinutes,
     targetKwh: computedTargetKwh,
+    targetSoc,
     tariffRate,
     status: 'Charging',
   };
