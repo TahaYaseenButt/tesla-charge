@@ -1,6 +1,7 @@
 import { WebSocketServer } from "ws";
 import { actionHandlers } from "./actionHandlers.js";
 import { saveChargerOffline, saveChargerHeartbeat, getChargerLiveState } from "../services/firebaseSync.js";
+import { shadowApplyLiveUpdates } from "../services/localDb.js";
 import { getKarachiIso, getKarachiTimeString } from "../utils/time.js";
 import crypto from "crypto";
 
@@ -315,12 +316,10 @@ export class OCPPServer {
       }
 
       try {
-        const { ref, update } = await import("firebase/database");
-        const { rtdb } = await import("../config/firebase.js");
-        await update(ref(rtdb, `live/${chargePointId}`), {
-          lastRawJson: message,
-          lastRawMessage: jsonDump,
-          lastRawAt: getKarachiIso(),
+        shadowApplyLiveUpdates({
+          [`live/${chargePointId}/lastRawJson`]: message,
+          [`live/${chargePointId}/lastRawMessage`]: jsonDump,
+          [`live/${chargePointId}/lastRawAt`]: getKarachiIso(),
         });
       } catch (_e) {}
       return;
@@ -594,33 +593,35 @@ export class OCPPServer {
         } catch (_e) {}
       }
 
-      // If firmware version received (type 17), update RTDB for dc_evse & hafeez
+      // If firmware version received (type 17), update Local DB for dc_evse & hafeez
       if (message.type === 17 && message.OCPP_VERSION) {
         const fw = `-${message.CONTROL_VERSION || ""}-${message.OCPP_VERSION || ""}-${message.CCS_VERSION || ""}-${message.HMI_VERSION || ""}-`;
         try {
-          await update(ref(rtdb, `live/${chargePointId}`), { firmwareVersion: fw });
-          if (chargePointId === "dc_evse") {
-            await update(ref(rtdb, `live/hafeez`), {
-              isConnected: true,
-              status: "Online",
-              firmwareVersion: fw,
-              lastHeartbeat: getKarachiIso(),
-            });
-          }
+          shadowApplyLiveUpdates({
+            [`live/${chargePointId}/firmwareVersion`]: fw,
+            ...(chargePointId === "dc_evse"
+              ? {
+                  "live/hafeez/isConnected": true,
+                  "live/hafeez/status": "Online",
+                  "live/hafeez/firmwareVersion": fw,
+                  "live/hafeez/lastHeartbeat": getKarachiIso(),
+                }
+              : {}),
+          });
         } catch (_e) {}
       }
 
-      // If guns status received (type 13: { type: 13, gunCount: 2, status1: 0, status2: 0 }), update RTDB for this charger & hafeez
+      // If guns status received (type 13), update Local DB for this charger & hafeez
       if (message.type === 13) {
         try {
           const gunMap = (s) => (s === 1 ? "Charging" : s === 2 ? "Faulted" : "Available");
           const s1 = gunMap(message.status1);
           const s2 = gunMap(message.status2);
-          await update(ref(rtdb, `live/${chargePointId}`), {
-            gun1Status: s1,
-            gun2Status: s2,
-            gunCount: message.gunCount || 2,
-            lastOmTelemetryAt: getKarachiIso(),
+          shadowApplyLiveUpdates({
+            [`live/${chargePointId}/gun1Status`]: s1,
+            [`live/${chargePointId}/gun2Status`]: s2,
+            [`live/${chargePointId}/gunCount`]: message.gunCount || 2,
+            [`live/${chargePointId}/lastOmTelemetryAt`]: getKarachiIso(),
           });
           if (chargePointId === "dc_evse") {
             await saveConnectorStatus("hafeez", 1, s1, "NoError").catch(() => {});
@@ -649,16 +650,17 @@ export class OCPPServer {
       } catch (_e) {}
       if (Array.isArray(parsedConfigs) && parsedConfigs.length > 0) {
         this.lastOmConfigs = parsedConfigs;
-        await update(ref(rtdb, `live/${chargePointId}`), {
-          configurationList: parsedConfigs,
-          configurationUpdatedAt: getKarachiIso(),
+        const ts = getKarachiIso();
+        shadowApplyLiveUpdates({
+          [`live/${chargePointId}/configurationList`]: parsedConfigs,
+          [`live/${chargePointId}/configurationUpdatedAt`]: ts,
+          ...(chargePointId === "dc_evse"
+            ? {
+                "live/hafeez/configurationList": parsedConfigs,
+                "live/hafeez/configurationUpdatedAt": ts,
+              }
+            : {}),
         });
-        if (chargePointId === "dc_evse") {
-          await update(ref(rtdb, `live/hafeez`), {
-            configurationList: parsedConfigs,
-            configurationUpdatedAt: getKarachiIso(),
-          }).catch(() => {});
-        }
       }
     }
   }

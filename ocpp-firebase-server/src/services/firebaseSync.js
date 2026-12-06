@@ -370,33 +370,8 @@ export async function saveConnectorStatus(chargePointId, connectorId, status, er
       updates[livePath(chargePointId, "activeTx", connIdNum)] = null;
     }
 
-    await update(ref(rtdb), updates);
-
-    // Sync status to Firestore connector doc and summary
-    const fsDoc = {
-      status,
-      errorCode: errorCode || "NoError",
-      info: info || "",
-      updatedAt: nowIso(),
-    };
-    if (connIdNum > 0 && (status === "Available" || status === "Faulted")) {
-      fsDoc.activeTx = deleteField();
-    }
-
-    await setDoc(
-      doc(db, "chargers", chargePointId, "connectors", String(connIdNum)),
-      fsDoc,
-      { merge: true }
-    ).catch(() => {});
-
-    await setDoc(
-      doc(db, "chargers", chargePointId),
-      {
-        [`connector_${connIdNum}_status`]: status,
-        updatedAt: nowIso(),
-      },
-      { merge: true }
-    ).catch(() => {});
+    // StatusNotification -> Local DB ONLY (zero Firebase RTDB/Firestore writes)
+    shadowApplyLiveUpdates(updates);
 
     // Push Notification: When a car is plugged in (status transition to Preparing)
     // Note: "Charging" notification is dispatched once by saveStartTransaction to avoid duplicate alerts.
@@ -531,10 +506,9 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
       console.log(`[MeterValues] Auto-bootstrapped live session #${resolvedTxId} for ${chargePointId} Gun ${targetConnId} (power=${livePowerKw}kW, meterStart=${baselineWh}Wh, tariff=${chargerTariff})`);
     }
 
-    // If NO active charging session is found, this is a periodic idle/clock-aligned meter value
+    // If NO active charging session is found, write idle telemetry to Local DB ONLY
     if (!resolvedTxId) {
-      // Write idle telemetry to RTDB only (saves Firestore daily write quota)
-      await update(ref(rtdb), updates);
+      shadowApplyLiveUpdates(updates);
       return;
     }
 
