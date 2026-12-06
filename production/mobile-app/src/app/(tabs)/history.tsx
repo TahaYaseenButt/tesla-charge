@@ -87,16 +87,29 @@ export default function HistoryScreen() {
       const connectors = statusRes.connectors || live.connectors || [];
 
       const activeList: any[] = [];
+      const activeTxMap = statusRes.activeTransactions || live.activeTransactions || {};
       if (Array.isArray(connectors)) {
-        connectors.forEach((c: any) => {
-          if (c?.activeTx && (c.activeTx.transactionId || c.activeTx.id)) {
-            activeList.push({ ...c.activeTx, connectorId: c.connectorId || c.activeTx.connectorId || 1 });
+        connectors.forEach((c: any, idx: number) => {
+          const cid = Number(c?.connectorId ?? c?.id ?? idx);
+          const mapTx = activeTxMap[String(cid)] || null;
+          if ((c?.activeTx || mapTx) && ((c?.activeTx?.transactionId || c?.activeTx?.id) || (mapTx?.transactionId || mapTx?.id))) {
+            activeList.push({
+              ...(mapTx || {}),
+              ...(c?.activeTx || {}),
+              connectorId: cid || c?.activeTx?.connectorId || mapTx?.connectorId || 1,
+            });
           }
         });
       } else if (connectors && typeof connectors === 'object') {
         Object.entries(connectors).forEach(([connKey, c]: [string, any]) => {
-          if (c?.activeTx && (c.activeTx.transactionId || c.activeTx.id)) {
-            activeList.push({ ...c.activeTx, connectorId: Number(connKey) || c.activeTx.connectorId || 1 });
+          const cid = Number(c?.connectorId ?? connKey);
+          const mapTx = activeTxMap[String(cid)] || null;
+          if ((c?.activeTx || mapTx) && ((c?.activeTx?.transactionId || c?.activeTx?.id) || (mapTx?.transactionId || mapTx?.id))) {
+            activeList.push({
+              ...(mapTx || {}),
+              ...(c?.activeTx || {}),
+              connectorId: cid || c?.activeTx?.connectorId || mapTx?.connectorId || 1,
+            });
           }
         });
       }
@@ -146,7 +159,9 @@ export default function HistoryScreen() {
               next[idx].status !== formatted.status ||
               next[idx].energyDeliveredKwh !== formatted.energyDeliveredKwh ||
               next[idx].cost !== formatted.cost ||
-              next[idx].socCurrent !== formatted.socCurrent
+              next[idx].socCurrent !== formatted.socCurrent ||
+              next[idx].connectorId !== formatted.connectorId ||
+              next[idx].idTag !== formatted.idTag
             ) {
               next[idx] = { ...next[idx], ...formatted };
               changed = true;
@@ -160,7 +175,12 @@ export default function HistoryScreen() {
 
         if (lastDone && (lastDone.transactionId || lastDone.id)) {
           const doneId = String(lastDone.transactionId || lastDone.id).trim();
-          if (doneId && doneId !== '275384' && doneId !== '72089') {
+          const doneKwh =
+            Number(lastDone.energyDeliveredKwh) ||
+            Number(lastDone.energy_kwh) ||
+            (Number(lastDone.energyDeliveredWh) > 0 ? Number(lastDone.energyDeliveredWh) / 1000 : 0) ||
+            0;
+          if (doneId && doneId !== '275384' && doneId !== '72089' && doneKwh > 0) {
             const formattedDone: any = {
               ...lastDone,
               id: doneId,
@@ -201,17 +221,34 @@ export default function HistoryScreen() {
       if (forceRefresh) setRefreshing(true);
       try {
         const res = await fetchTransactionsWithCacheStrategy(CHARGER_ID, forceRefresh, user?.uid);
-        const list = [...(res.data || [])];
+        const rawList = [...(res.data || [])];
+        const list = rawList.filter((t: any) => {
+          const kwh =
+            Number(t.energyDeliveredKwh) ||
+            Number(t.energy_kwh) ||
+            (Number(t.energyDeliveredWh) > 0 ? Number(t.energyDeliveredWh) / 1000 : 0) ||
+            0;
+          return !(t.status === 'Completed' && kwh <= 0);
+        });
 
         try {
           const liveRes = await apiRequest<any>(`/api/chargers/${encodeURIComponent(CHARGER_ID)}/live`);
           if (liveRes) {
             const activeSessions: any[] = [];
             const connectors = liveRes.connectors || [];
-            const connArr = Array.isArray(connectors) ? connectors : Object.values(connectors);
+            const liveActiveMap = liveRes.activeTransactions || {};
+            const connArr = Array.isArray(connectors)
+              ? connectors
+              : Object.entries(connectors).map(([k, v]: [string, any]) => ({ ...v, connectorId: Number(v?.connectorId ?? k) }));
             connArr.forEach((c: any) => {
-              if (c?.activeTx && (c.activeTx.transactionId || c.activeTx.id)) {
-                activeSessions.push(c.activeTx);
+              const cid = Number(c?.connectorId ?? c?.id ?? 0);
+              const mapTx = liveActiveMap[String(cid)] || null;
+              if ((c?.activeTx || mapTx) && ((c?.activeTx?.transactionId || c?.activeTx?.id) || (mapTx?.transactionId || mapTx?.id))) {
+                activeSessions.push({
+                  ...(mapTx || {}),
+                  ...(c?.activeTx || {}),
+                  connectorId: cid || c?.activeTx?.connectorId || mapTx?.connectorId || 1,
+                });
               }
             });
             if (
@@ -649,20 +686,22 @@ export default function HistoryScreen() {
                 const isAbnormal = tx.reason === 'PowerLoss' || tx.reason === 'EmergencyStop';
                 const dotColor = !isCompleted ? UI.blue : isAbnormal ? UI.amber : UI.green;
 
+                const startTag = String(tx.idTag || '').trim();
+                const isAppTag =
+                  startTag === 'App' ||
+                  startTag === 'MOBILE_APP' ||
+                  startTag.startsWith('APP_');
                 const startSource =
                   tx.startedBySource ||
-                  (tx.userId || tx.userEmail
+                  (tx.userId || tx.userEmail || isAppTag
                     ? 'App'
-                    : tx.idTag &&
-                      !String(tx.idTag).startsWith('APP_') &&
-                      tx.idTag !== 'App' &&
-                      tx.idTag !== 'MOBILE_APP'
+                    : startTag
                     ? 'RFID'
                     : 'Charger');
                 const startIdentity =
                   startSource === 'App'
-                    ? [tx.userEmail, tx.userId].filter(Boolean).join(' · ') || tx.idTag || 'App User'
-                    : tx.idTag || 'Local';
+                    ? [tx.userEmail, tx.userId].filter(Boolean).join(' · ') || startTag || 'App User'
+                    : startTag || 'Local';
                 const startedByDisplay = `${startSource} (${startIdentity})`;
 
                 const stopReason = tx.reason || tx.stopReason || '';

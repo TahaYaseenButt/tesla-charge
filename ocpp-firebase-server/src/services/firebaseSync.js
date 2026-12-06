@@ -1154,7 +1154,11 @@ export async function getChargerLiveState(chargePointId) {
       rawConnectors.forEach((conn, idx) => {
         if (!conn || typeof conn !== "object") return;
         const cid = Number(conn.connectorId ?? idx);
-        const enrichedTx = enrichActiveTx(conn.activeTx || activeTxMap[String(cid)] || null, conn.status, conn.telemetry);
+        const mapTx = activeTxMap[String(cid)] || null;
+        const rawTx = (conn.activeTx || mapTx)
+          ? { ...(mapTx || {}), ...(conn.activeTx || {}), connectorId: cid }
+          : null;
+        const enrichedTx = enrichActiveTx(rawTx, conn.status, conn.telemetry);
         normalizedConnectors.push({
           ...conn,
           telemetry: maskIdleTel(conn.telemetry, conn.status),
@@ -1167,7 +1171,11 @@ export async function getChargerLiveState(chargePointId) {
       Object.entries(rawConnectors).forEach(([key, conn]) => {
         if (!conn || typeof conn !== "object") return;
         const cid = Number(conn.connectorId ?? key);
-        const enrichedTx = enrichActiveTx(conn.activeTx || activeTxMap[String(cid)] || null, conn.status, conn.telemetry);
+        const mapTx = activeTxMap[String(cid)] || null;
+        const rawTx = (conn.activeTx || mapTx)
+          ? { ...(mapTx || {}), ...(conn.activeTx || {}), connectorId: cid }
+          : null;
+        const enrichedTx = enrichActiveTx(rawTx, conn.status, conn.telemetry);
         normalizedConnectors.push({
           ...conn,
           telemetry: maskIdleTel(conn.telemetry, conn.status),
@@ -1183,6 +1191,11 @@ export async function getChargerLiveState(chargePointId) {
 
     // Self-heal lastCompletedTx: always pick the newest completed non-zero session from local ledger if fresher than live.lastCompletedTx
     let latestCompleted = live.lastCompletedTx || null;
+    const latestKwh = latestCompleted
+      ? Number(latestCompleted.energyDeliveredKwh) ||
+        (Number(latestCompleted.energyDeliveredWh) > 0 ? Number(latestCompleted.energyDeliveredWh) / 1000 : 0)
+      : 0;
+    if (latestKwh <= 0) latestCompleted = null;
     try {
       const localTxs = Object.values(getLocalDbSnapshot().transactions || {});
       let bestTs = latestCompleted ? new Date(latestCompleted.stopTime || latestCompleted.updatedAt || latestCompleted.startTime || 0).getTime() : 0;
