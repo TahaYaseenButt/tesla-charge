@@ -1164,9 +1164,10 @@
       }
 
       try {
+        const ts = Date.now();
         const [chargersRes, networkRes] = await Promise.all([
-          fetch('/api/chargers'),
-          fetch('/api/network-summary').catch(() => null),
+          fetch(`/api/chargers?_t=${ts}`, { cache: 'no-store' }),
+          fetch(`/api/network-summary?_t=${ts}`, { cache: 'no-store' }).catch(() => null),
         ]);
 
         let connectedSet = null;
@@ -3573,7 +3574,7 @@
       fetchSystemMetrics();
       chargersPollTimer = setInterval(() => {
         if (!isSimulating) fetchChargers();
-      }, 3000);
+      }, 2000);
       metricsPollTimer = setInterval(() => {
         fetchSystemMetrics();
         if (activeMainView === 'logs') loadDiagnosticsStatusAndFiles();
