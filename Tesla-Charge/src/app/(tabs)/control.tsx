@@ -340,14 +340,22 @@ export default function ControlScreen() {
     setLiveAccumulated(0);
   }, [tel.energyWh, tel.energyKwh]);
 
-  const currentSoc =
-    typeof tel.soc === 'number' && tel.soc > 0
-      ? tel.soc
-      : typeof currentConnector.activeTx?.soc === 'number' && currentConnector.activeTx.soc > 0
-      ? currentConnector.activeTx.soc
-      : typeof currentConnector.activeTx?.socCurrent === 'number' && currentConnector.activeTx.socCurrent > 0
-      ? currentConnector.activeTx.socCurrent
-      : null;
+  const currentSoc = is21kW
+    ? null
+    : typeof tel.soc === 'number' && tel.soc > 0
+    ? tel.soc
+    : typeof currentConnector.activeTx?.soc === 'number' && currentConnector.activeTx.soc > 0
+    ? currentConnector.activeTx.soc
+    : typeof currentConnector.activeTx?.socCurrent === 'number' && currentConnector.activeTx.socCurrent > 0
+    ? currentConnector.activeTx.socCurrent
+    : null;
+
+  useEffect(() => {
+    if (is21kW && limitMode === 'soc') {
+      setLimitMode('full');
+      setIsCustom(false);
+    }
+  }, [is21kW, limitMode]);
 
   let targetKwh: number | null = null;
   if (limitMode === 'energy') {

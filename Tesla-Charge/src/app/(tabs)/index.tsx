@@ -619,8 +619,8 @@ export default function HomeScreen() {
   const onlyCarAAttached = isOnline && isCarAAttached && !isCarBAttached;
   const onlyCarBAttached = isOnline && isCarBAttached && !isCarAAttached;
 
-  const hasSocA = typeof activeSocA === 'number' && activeSocA > 0;
-  const hasSocB = typeof activeSocB === 'number' && activeSocB > 0;
+  const hasSocA = !is21kW && typeof activeSocA === 'number' && activeSocA > 0;
+  const hasSocB = !is21kW && typeof activeSocB === 'number' && activeSocB > 0;
 
   if (authLoading) return <DashboardSkeleton isSingleGun={isSingleGun} />;
   if (!isAuthenticated) return <Redirect href="/login" />;
@@ -654,14 +654,18 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        <View style={styles.duoDivider} />
+        {!is21kW && (
+          <>
+            <View style={styles.duoDivider} />
 
-        <View style={styles.duoCol}>
-          <View style={styles.valRow}>
-            <Text style={styles.heroVal}>{hasSoc ? soc : '--'}</Text>
-            <Text style={styles.heroUnit}>%</Text>
-          </View>
-        </View>
+            <View style={styles.duoCol}>
+              <View style={styles.valRow}>
+                <Text style={styles.heroVal}>{hasSoc ? soc : '--'}</Text>
+                <Text style={styles.heroUnit}>%</Text>
+              </View>
+            </View>
+          </>
+        )}
       </View>
 
       {hasSoc && (
