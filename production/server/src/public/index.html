@@ -1927,9 +1927,9 @@
         return;
       }
       const { isSingle, kw1p, kw3p } = getAcOutputKw(Math.round(amps), selectedCharger);
-      el.textContent = isSingle
-        ? `1-Phase Car: ≈ ${kw1p} kW`
-        : `1-Phase Car: ≈ ${kw1p} kW  |  3-Phase Car: ≈ ${kw3p} kW`;
+      el.innerHTML = isSingle
+        ? `<div>1-Phase Car: ≈ ${kw1p} kW</div>`
+        : `<div>1-Phase Car: ≈ ${kw1p} kW</div><div>3-Phase Car: ≈ ${kw3p} kW</div>`;
       el.classList.remove('hidden');
     }
 
