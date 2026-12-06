@@ -120,6 +120,8 @@ export default function ControlScreen() {
   const [unlockLoading, setUnlockLoading] = useState<boolean>(false);
   const [powerLoading, setPowerLoading] = useState<boolean>(false);
   const [selectedAcAmps, setSelectedAcAmps] = useState<number>(32);
+  const [isCustomAcAmps, setIsCustomAcAmps] = useState<boolean>(false);
+  const [customAcAmpsInput, setCustomAcAmpsInput] = useState<string>('');
   const [selectedDcKwByGun, setSelectedDcKwByGun] = useState<Record<number, number>>({});
   const [isCustomDcPower, setIsCustomDcPower] = useState<boolean>(false);
   const [customDcKwInput, setCustomDcKwInput] = useState<string>('');
@@ -157,18 +159,36 @@ export default function ControlScreen() {
     Number(tel.voltageL3 || 0) < 50;
   const acPowerPresets = isAcSinglePhase ? AC_SINGLE_PHASE_PRESETS : AC_THREE_PHASE_PRESETS;
 
-  const handleSelectAcPower = async (kwLabel: string, amps: number) => {
+  const formatAcDualPower = (amps: number) => {
+    const kw1p = Number(((amps * 230) / 1000).toFixed(1));
+    const kw3p = Number(((amps * 230 * 3) / 1000).toFixed(1));
+    return isAcSinglePhase
+      ? `1-Phase Car: ≈ ${kw1p} kW`
+      : `1-Phase Car: ≈ ${kw1p} kW  |  3-Phase Car: ≈ ${kw3p} kW`;
+  };
+
+  const handleSelectAcPower = async (_kwLabel: string, amps: number) => {
+    setIsCustomAcAmps(false);
     setSelectedAcAmps(amps);
     setPowerLoading(true);
     const res = await setAcPowerLimit(CHARGER_ID, activeGunId, amps, user);
     setPowerLoading(false);
     if (res.success) {
       if (Platform.OS !== 'web') {
-        Alert.alert('Power Limit Saved', `Set to ${kwLabel} (${amps} A) for all sessions.`);
+        Alert.alert('Power Limit Saved', `Set to ${amps} A (${formatAcDualPower(amps)}) for all sessions.`);
       }
     } else {
       Alert.alert('Power Limit Failed', res.error || 'Charger rejected power limit.');
     }
+  };
+
+  const handleApplyCustomAcAmps = async () => {
+    const amps = Math.round(Number(customAcAmpsInput));
+    if (!Number.isFinite(amps) || amps < 6 || amps > 32) {
+      Alert.alert('Invalid Current', 'Enter a valid current between 6 A and 32 A.');
+      return;
+    }
+    await handleSelectAcPower(`${amps} A`, amps);
   };
 
   const dcPowerPresets = is30kWOnly ? DC_30KW_PRESETS : is240kW ? DC_240KW_PRESETS : DC_60KW_PRESETS;
@@ -512,22 +532,48 @@ export default function ControlScreen() {
             </View>
             <View style={styles.chipsRow}>
               {is21kW
-                ? acPowerPresets.map((preset) => {
-                    const isSelected = selectedAcAmps === preset.amps;
-                    return (
-                      <TouchableOpacity
-                        key={`${isAcSinglePhase ? '1p' : '3p'}-${preset.amps}`}
-                        style={[styles.chip, isSelected && styles.chipActive, powerLoading && { opacity: 0.6 }]}
-                        onPress={() => handleSelectAcPower(preset.kwLabel, preset.amps)}
-                        disabled={powerLoading}
-                        activeOpacity={0.7}
+                ? (
+                  <>
+                    {acPowerPresets.map((preset) => {
+                      const isSelected = !isCustomAcAmps && selectedAcAmps === preset.amps;
+                      return (
+                        <TouchableOpacity
+                          key={`${isAcSinglePhase ? '1p' : '3p'}-${preset.amps}`}
+                          style={[styles.chip, isSelected && styles.chipActive, powerLoading && { opacity: 0.6 }]}
+                          onPress={() => handleSelectAcPower(`${preset.amps} A`, preset.amps)}
+                          disabled={powerLoading}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                            {preset.amps} A
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                    <TouchableOpacity
+                      style={[
+                        styles.chip,
+                        (isCustomAcAmps || !acPowerPresets.some((p) => p.amps === selectedAcAmps)) && styles.chipActive,
+                        powerLoading && { opacity: 0.6 },
+                      ]}
+                      onPress={() => {
+                        setIsCustomAcAmps((prev) => !prev);
+                        setCustomAcAmpsInput(String(selectedAcAmps));
+                      }}
+                      disabled={powerLoading}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          (isCustomAcAmps || !acPowerPresets.some((p) => p.amps === selectedAcAmps)) && styles.chipTextActive,
+                        ]}
                       >
-                        <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
-                          {preset.kwLabel}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })
+                        {!acPowerPresets.some((p) => p.amps === selectedAcAmps) ? `${selectedAcAmps} A` : 'Custom'}
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )
                 : (
                   <>
                     {dcPowerPresets.map((kw) => {
@@ -571,6 +617,37 @@ export default function ControlScreen() {
                   </>
                 )}
             </View>
+            {is21kW && isCustomAcAmps && (
+              <View style={styles.customPowerRow}>
+                <TextInput
+                  style={styles.customPowerInput}
+                  keyboardType="numeric"
+                  placeholder="6–32 A"
+                  placeholderTextColor={UI.muted}
+                  value={customAcAmpsInput}
+                  onChangeText={setCustomAcAmpsInput}
+                  autoFocus
+                />
+                <TouchableOpacity
+                  style={[styles.customPowerBtn, powerLoading && { opacity: 0.6 }]}
+                  onPress={handleApplyCustomAcAmps}
+                  disabled={powerLoading}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.customPowerBtnText}>Set</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {is21kW && (() => {
+              const previewAmps = isCustomAcAmps && Number(customAcAmpsInput) >= 6 && Number(customAcAmpsInput) <= 32
+                ? Math.round(Number(customAcAmpsInput))
+                : selectedAcAmps;
+              return (
+                <Text style={[styles.acPowerHint, { marginTop: 8, color: UI.text }]}>
+                  {previewAmps} A  •  {formatAcDualPower(previewAmps)}
+                </Text>
+              );
+            })()}
             {!is21kW && isCustomDcPower && (
               <View style={styles.customPowerRow}>
                 <TextInput

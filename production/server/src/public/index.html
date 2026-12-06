@@ -1886,10 +1886,13 @@
 
     function getAcOutputKw(amps, c) {
       const isSingle = String(c?.hardwareModel || '').toUpperCase().includes('SINGLE');
-      const phases = isSingle ? 1 : 3;
+      const kw1p = Number(((amps * 230) / 1000).toFixed(1));
+      const kw3p = Number(((amps * 230 * 3) / 1000).toFixed(1));
       return {
         isSingle,
-        kw: Number(((amps * 230 * phases) / 1000).toFixed(1)),
+        kw1p,
+        kw3p,
+        kw: isSingle ? kw1p : kw3p,
       };
     }
 
@@ -1923,8 +1926,10 @@
         el.classList.remove('hidden');
         return;
       }
-      const { isSingle, kw } = getAcOutputKw(Math.round(amps), selectedCharger);
-      el.textContent = `Output: ≈ ${kw} kW (${isSingle ? '1-Phase' : '3-Phase'})`;
+      const { isSingle, kw1p, kw3p } = getAcOutputKw(Math.round(amps), selectedCharger);
+      el.textContent = isSingle
+        ? `1-Phase Car: ≈ ${kw1p} kW`
+        : `1-Phase Car: ≈ ${kw1p} kW  |  3-Phase Car: ≈ ${kw3p} kW`;
       el.classList.remove('hidden');
     }
 
@@ -1954,8 +1959,11 @@
         const data = await res.json();
         if (data.success) {
           if (isAc) {
-            const { isSingle, kw } = getAcOutputKw(Math.round(val), selectedCharger);
-            showModalStatus(`Limit set to ${Math.round(val)} A (≈ ${kw} kW · ${isSingle ? 'Single-Phase' : 'Three-Phase'}) on Gun ${connectorId} (${data.result?.status || 'Accepted'})`);
+            const { isSingle, kw1p, kw3p } = getAcOutputKw(Math.round(val), selectedCharger);
+            const powerText = isSingle
+              ? `≈ ${kw1p} kW · 1-Phase`
+              : `1-Phase Car: ≈ ${kw1p} kW | 3-Phase Car: ≈ ${kw3p} kW`;
+            showModalStatus(`Limit set to ${Math.round(val)} A (${powerText}) on Gun ${connectorId} (${data.result?.status || 'Accepted'})`);
           } else {
             showModalStatus(`Limit set to ${val} kW on Gun ${connectorId} (${data.result?.status || 'Accepted'})`);
           }
