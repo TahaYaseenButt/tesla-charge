@@ -585,6 +585,9 @@
         <button onclick="setModalTab('history')" id="tab-btn-history" class="py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373] whitespace-nowrap">
           History (<span id="modal-history-count">0</span>)
         </button>
+        <button onclick="setModalTab('logs')" id="tab-btn-logs" class="py-3 text-xs font-semibold border-b-2 border-transparent text-[#737373] whitespace-nowrap">
+          Logs
+        </button>
       </div>
 
       <div class="p-5 overflow-y-auto flex-1 space-y-4">
@@ -813,6 +816,45 @@
 
           <!-- Expandable Mobile-Style Session Cards -->
           <div id="modal-history-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Charger Logs Tab (Live + Date / Range Hardware Logs) -->
+        <div id="tab-logs" class="hidden space-y-3.5">
+          <div class="bg-[#F5F5F5] rounded-xl p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-[#111111]">Actual Charger Logs</div>
+                <div class="text-[11px] text-[#737373]">Pull hardware logs for today, a specific day, or a date range</div>
+              </div>
+              <button onclick="openChargerLiveLogsPage()" class="px-3 py-1.5 rounded-lg bg-[#111111] hover:opacity-90 text-white text-xs font-semibold transition">
+                Open Live Logs Page ↗
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="ml-date-mode" onchange="syncModalLogDateInputs()" class="bg-white border border-[#E5E5E5] rounded-lg px-2.5 py-1.5 text-xs font-semibold">
+                <option value="today">Today</option>
+                <option value="day">Specific Day</option>
+                <option value="range">Date Range</option>
+              </select>
+              <input id="ml-single-date" type="date" class="hidden bg-white border border-[#E5E5E5] rounded-lg px-2.5 py-1.5 text-xs" />
+              <div id="ml-range-wrap" class="hidden flex items-center gap-1.5">
+                <input id="ml-from-date" type="date" class="bg-white border border-[#E5E5E5] rounded-lg px-2.5 py-1.5 text-xs" />
+                <span class="text-[11px] text-[#737373]">to</span>
+                <input id="ml-to-date" type="date" class="bg-white border border-[#E5E5E5] rounded-lg px-2.5 py-1.5 text-xs" />
+              </div>
+              <button id="btn-ml-pull" onclick="pullModalChargerLogs()" class="px-3 py-1.5 rounded-lg bg-[#0095F6] hover:opacity-90 text-white text-xs font-semibold transition">
+                Pull Logs (FTP)
+              </button>
+              <button onclick="loadModalChargerLogs()" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#E5E5E5] hover:border-[#111111] text-xs font-semibold transition">
+                Refresh
+              </button>
+            </div>
+            <div id="ml-pull-status" class="hidden text-[11px] font-semibold text-[#0095F6]"></div>
+          </div>
+
+          <div class="bg-[#0B1120] text-[#E2E8F0] rounded-xl p-3 mono text-[11px] leading-relaxed max-h-72 overflow-y-auto whitespace-pre-wrap" id="ml-live-preview">
+            Click Refresh or open the Live Logs Page to stream real-time OCPP logs...
+          </div>
         </div>
       </div>
     </div>
@@ -1468,7 +1510,7 @@
       activeModalTab = tab;
       const isOnline = Boolean(selectedCharger?.isOnline);
 
-      ['controls', 'telemetry', 'config', 'history'].forEach(t => {
+      ['controls', 'telemetry', 'config', 'history', 'logs'].forEach(t => {
         const btn = document.getElementById(`tab-btn-${t}`);
         const panel = document.getElementById(`tab-${t}`);
         const isLocked = !isOnline && (t === 'controls' || t === 'config');
@@ -1487,6 +1529,96 @@
 
       if (tab === 'config' && isOnline && stationConfigKeys.length === 0) {
         loadStationConfig();
+      }
+      if (tab === 'logs') {
+        syncModalLogDateInputs();
+        loadModalChargerLogs();
+      }
+    }
+
+    function syncModalLogDateInputs() {
+      const today = new Date().toISOString().slice(0, 10);
+      const singleEl = document.getElementById('ml-single-date');
+      const fromEl = document.getElementById('ml-from-date');
+      const toEl = document.getElementById('ml-to-date');
+      if (singleEl && !singleEl.value) singleEl.value = today;
+      if (fromEl && !fromEl.value) fromEl.value = today;
+      if (toEl && !toEl.value) toEl.value = today;
+      const mode = document.getElementById('ml-date-mode')?.value || 'today';
+      singleEl?.classList.toggle('hidden', mode !== 'day');
+      document.getElementById('ml-range-wrap')?.classList.toggle('hidden', mode !== 'range');
+    }
+
+    function openChargerLiveLogsPage() {
+      if (!selectedCharger?.id) return;
+      const mode = document.getElementById('ml-date-mode')?.value || 'today';
+      const today = new Date().toISOString().slice(0, 10);
+      let from = today;
+      let to = today;
+      if (mode === 'day') {
+        from = document.getElementById('ml-single-date')?.value || today;
+        to = from;
+      } else if (mode === 'range') {
+        from = document.getElementById('ml-from-date')?.value || today;
+        to = document.getElementById('ml-to-date')?.value || from;
+      }
+      window.open(`/charger-logs?id=${encodeURIComponent(selectedCharger.id)}&mode=${encodeURIComponent(mode)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, '_blank');
+    }
+
+    async function loadModalChargerLogs() {
+      const box = document.getElementById('ml-live-preview');
+      if (!box || !selectedCharger?.id) return;
+      box.textContent = `Loading live logs for ${selectedCharger.id}...`;
+      try {
+        const res = await fetch(`/api/chargers/${encodeURIComponent(selectedCharger.id)}/logs`);
+        const data = await res.json();
+        const rows = (data.logs || []).slice(0, 60).map(x => typeof x === 'string' ? x : `[${x.time || ''}] ${x.message || JSON.stringify(x)}`);
+        box.textContent = rows.length ? rows.join('\n') : `No recent OCPP logs buffered for ${selectedCharger.id} yet. Click "Open Live Logs Page ↗" to stream live.`;
+      } catch (err) {
+        box.textContent = `Error loading logs: ${err.message}`;
+      }
+    }
+
+    async function pullModalChargerLogs() {
+      if (!selectedCharger?.id) return;
+      const btn = document.getElementById('btn-ml-pull');
+      const statusEl = document.getElementById('ml-pull-status');
+      const mode = document.getElementById('ml-date-mode')?.value || 'today';
+      const today = new Date().toISOString().slice(0, 10);
+      let startDate = today;
+      let endDate = today;
+      if (mode === 'day') {
+        startDate = document.getElementById('ml-single-date')?.value || today;
+        endDate = startDate;
+      } else if (mode === 'range') {
+        startDate = document.getElementById('ml-from-date')?.value || today;
+        endDate = document.getElementById('ml-to-date')?.value || startDate;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Requesting...'; }
+      if (statusEl) {
+        statusEl.classList.remove('hidden');
+        statusEl.textContent = `Sending GetDiagnostics to ${selectedCharger.id} (${startDate} → ${endDate})...`;
+      }
+      try {
+        const res = await fetch('/api/diagnostics/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chargePointId: selectedCharger.id,
+            startTime: `${startDate}T00:00:00+05:00`,
+            stopTime: `${endDate}T23:59:59+05:00`,
+          }),
+        });
+        const data = await res.json();
+        if (statusEl) {
+          statusEl.textContent = data.success
+            ? `Requested! Charger is uploading logs (${startDate} → ${endDate}). Open Live Logs Page ↗ to inspect & download.`
+            : `Error: ${data.error || 'Request failed'}`;
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Error: ${err.message}`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Pull Logs (FTP)'; }
       }
     }
 

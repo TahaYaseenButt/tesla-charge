@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Charger Logs — Tesla Charge</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .title-wrap { display: flex; align-items: center; gap: 12px; }
+    .badge-id {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .live-pill.paused { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.4s infinite; }
+    .live-pill.paused .dot { background: var(--amber); animation: none; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    button, a.btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover, a.btn:hover { border-color: var(--accent); color: #fff; }
+    button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    button.primary:hover { background: #0369a1; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .container { max-width: 1400px; margin: 16px auto 40px; padding: 0 20px; display: grid; gap: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .card-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(15, 23, 42, 0.6);
+    }
+    .card-head h2 { margin: 0; font-size: 14px; font-weight: 700; }
+    .controls-row {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+    }
+    input, select {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .log-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      padding: 14px 16px;
+      height: 55vh;
+      overflow-y: auto;
+      background: #060a14;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-line { padding: 2px 4px; border-radius: 3px; }
+    .log-line:hover { background: rgba(148, 163, 184, 0.08); }
+    .log-in { color: #38bdf8; }
+    .log-out { color: #4ade80; }
+    .log-err { color: #f87171; }
+    .log-warn { color: #fbbf24; }
+    .archive-list { padding: 12px 16px; display: grid; gap: 8px; }
+    .archive-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #0b1120;
+      font-size: 12px;
+    }
+    .status-msg { font-size: 12px; color: var(--accent); padding: 0 16px 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <strong style="font-size:16px;">Live Charger Logs</strong>
+      <span id="chargerBadge" class="badge-id">--</span>
+      <div id="livePill" class="live-pill"><span class="dot"></span><span id="liveText">LIVE STREAM</span></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="toggleLiveBtn">Pause</button>
+      <button id="clearBtn">Clear View</button>
+      <a id="downloadLiveBtn" class="btn" href="#">Download Live .txt</a>
+      <a class="btn" href="/local-db">Local DB</a>
+      <a class="btn" href="/">Admin Portal</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- HARDWARE LOGS PULL (TODAY / SPECIFIC DAY / RANGE) -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Actual Hardware Logs (OCPP GetDiagnostics / FTP)</h2>
+        <span style="font-size:12px;color:var(--muted);">Pull internal charger logs for today, a specific day, or a date range</span>
+      </div>
+      <div class="controls-row">
+        <select id="dateMode">
+          <option value="today">Today</option>
+          <option value="day">Specific Day</option>
+          <option value="range">Date Range</option>
+        </select>
+        <input id="singleDate" type="date" class="hidden" />
+        <span id="rangeWrap" class="hidden" style="display:inline-flex;align-items:center;gap:6px;">
+          <input id="fromDate" type="date" />
+          <span style="color:var(--muted);font-size:12px;">to</span>
+          <input id="toDate" type="date" />
+        </span>
+        <button id="pullLogsBtn" class="primary">Pull Hardware Logs (FTP)</button>
+        <button id="refreshFilesBtn">Refresh Uploaded Files</button>
+      </div>
+      <div id="pullStatus" class="status-msg hidden"></div>
+      <div id="archiveList" class="archive-list">
+        <div style="color:var(--muted);font-size:12px;">Loading uploaded diagnostic archives...</div>
+      </div>
+      <div id="archivePreviewWrap" class="hidden" style="border-top:1px solid var(--border);">
+        <div class="card-head">
+          <h2 id="archivePreviewTitle">Archive Preview</h2>
+          <button id="closePreviewBtn">Close Preview</button>
+        </div>
+        <pre id="archivePreviewContent" class="log-box" style="height:36vh;margin:0;"></pre>
+      </div>
+    </div>
+
+    <!-- LIVE OCPP STREAM -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Live OCPP Stream</h2>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="searchInput" type="text" placeholder="Filter (Heartbeat, MeterValues, Error, StartTransaction)..." style="min-width:260px;" />
+          <span id="lineCount" style="font-size:12px;color:var(--muted);">0 lines</span>
+        </div>
+      </div>
+      <div id="logBox" class="log-box">Connecting to live stream...</div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const chargerId = (params.get("id") || "charger1").trim().toLowerCase();
+    const initialMode = params.get("mode") || "today";
+    const initialFrom = params.get("from") || "";
+    const initialTo = params.get("to") || "";
+
+    document.title = `${chargerId} — Live Charger Logs`;
+    document.getElementById("chargerBadge").textContent = chargerId;
+    document.getElementById("downloadLiveBtn").href = `/api/diagnostics/live-download?charger=${encodeURIComponent(chargerId)}`;
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    document.getElementById("singleDate").value = initialFrom || todayStr;
+    document.getElementById("fromDate").value = initialFrom || todayStr;
+    document.getElementById("toDate").value = initialTo || todayStr;
+
+    const dateModeEl = document.getElementById("dateMode");
+    if (["today", "day", "range"].includes(initialMode)) dateModeEl.value = initialMode;
+
+    function syncDateInputs() {
+      const m = dateModeEl.value;
+      document.getElementById("singleDate").classList.toggle("hidden", m !== "day");
+      document.getElementById("rangeWrap").classList.toggle("hidden", m !== "range");
+    }
+    dateModeEl.addEventListener("change", syncDateInputs);
+    syncDateInputs();
+
+    let paused = false;
+    let lines = [];
+    let es = null;
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function classify(line) {
+      if (line.includes("❌") || line.includes("Error") || line.includes("Faulted")) return "log-err";
+      if (line.includes("⚠️") || line.includes("Rejected")) return "log-warn";
+      if (line.includes("<-")) return "log-in";
+      if (line.includes("->")) return "log-out";
+      return "";
+    }
+
+    function renderLogs() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const visible = q ? lines.filter((l) => l.toLowerCase().includes(q)) : lines;
+      document.getElementById("lineCount").textContent = `${visible.length} lines`;
+      const box = document.getElementById("logBox");
+      box.innerHTML = visible.length
+        ? visible.map((l) => `<div class="log-line ${classify(l)}">${escapeHtml(l)}</div>`).join("")
+        : `<div style="color:var(--muted);">Waiting for live OCPP traffic from ${escapeHtml(chargerId)}...</div>`;
+    }
+
+    async function loadInitialLogs() {
+      try {
+        const res = await fetch(`/api/chargers/${encodeURIComponent(chargerId)}/logs`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.logs)) {
+          lines = data.logs.map((x) => (typeof x === "string" ? x : `[${x.time || ""}] ${x.message || JSON.stringify(x)}`));
+          renderLogs();
+        }
+      } catch (_e) {}
+    }
+
+    function connectStream() {
+      if (es) es.close();
+      es = new EventSource(`/api/diagnostics/stream?charger=${encodeURIComponent(chargerId)}`);
+      es.onmessage = (ev) => {
+        if (paused) return;
+        try {
+          const payload = JSON.parse(ev.data);
+          const text = typeof payload === "string" ? payload : (payload.line || payload.message || ev.data);
+          if (text && !lines[0]?.includes(text)) {
+            lines.unshift(text);
+            if (lines.length > 500) lines.pop();
+            renderLogs();
+          }
+        } catch (_e) {
+          if (ev.data) {
+            lines.unshift(ev.data);
+            if (lines.length > 500) lines.pop();
+            renderLogs();
+          }
+        }
+      };
+    }
+
+    document.getElementById("toggleLiveBtn").addEventListener("click", () => {
+      paused = !paused;
+      document.getElementById("livePill").classList.toggle("paused", paused);
+      document.getElementById("liveText").textContent = paused ? "PAUSED" : "LIVE STREAM";
+      document.getElementById("toggleLiveBtn").textContent = paused ? "Resume" : "Pause";
+    });
+    document.getElementById("clearBtn").addEventListener("click", () => { lines = []; renderLogs(); });
+    document.getElementById("searchInput").addEventListener("input", renderLogs);
+
+    async function loadArchives() {
+      const wrap = document.getElementById("archiveList");
+      try {
+        const res = await fetch("/api/diagnostics/files");
+        const data = await res.json();
+        const files = (data.files || []).slice(0, 20);
+        if (!files.length) {
+          wrap.innerHTML = `<div style="color:var(--muted);font-size:12px;">No uploaded hardware log archives yet. Click "Pull Hardware Logs (FTP)" above to request logs from ${escapeHtml(chargerId)}.</div>`;
+          return;
+        }
+        wrap.innerHTML = files.map((f) => {
+          const name = f.name || f;
+          const sizeKB = f.size ? `${(f.size / 1024).toFixed(1)} KB` : "";
+          return `
+            <div class="archive-item">
+              <div>
+                <strong>${escapeHtml(name)}</strong>
+                <span style="color:var(--muted);margin-left:8px;">${sizeKB}</span>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button onclick="inspectArchive('${escapeHtml(name)}')">View Inline</button>
+                <a class="btn" href="/api/diagnostics/download/${encodeURIComponent(name)}">Download</a>
+              </div>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        wrap.innerHTML = `<div style="color:var(--red);font-size:12px;">Failed to load archives: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    window.inspectArchive = async function (fileName) {
+      const wrap = document.getElementById("archivePreviewWrap");
+      const title = document.getElementById("archivePreviewTitle");
+      const content = document.getElementById("archivePreviewContent");
+      wrap.classList.remove("hidden");
+      title.textContent = `Inspecting ${fileName}...`;
+      content.textContent = "Loading archive contents...";
+      try {
+        const res = await fetch(`/api/diagnostics/inspect/${encodeURIComponent(fileName)}`);
+        const data = await res.json();
+        title.textContent = fileName;
+        content.textContent = data.preview || data.content || JSON.stringify(data, null, 2);
+      } catch (err) {
+        content.textContent = `Error: ${err.message}`;
+      }
+    };
+    document.getElementById("closePreviewBtn").addEventListener("click", () => {
+      document.getElementById("archivePreviewWrap").classList.add("hidden");
+    });
+
+    document.getElementById("pullLogsBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("pullLogsBtn");
+      const statusEl = document.getElementById("pullStatus");
+      const mode = dateModeEl.value;
+      let startDate = todayStr;
+      let endDate = todayStr;
+      if (mode === "day") {
+        startDate = document.getElementById("singleDate").value || todayStr;
+        endDate = startDate;
+      } else if (mode === "range") {
+        startDate = document.getElementById("fromDate").value || todayStr;
+        endDate = document.getElementById("toDate").value || startDate;
+      }
+      const startTime = `${startDate}T00:00:00+05:00`;
+      const stopTime = `${endDate}T23:59:59+05:00`;
+
+      btn.disabled = true;
+      btn.textContent = "Requesting from charger...";
+      statusEl.classList.remove("hidden");
+      statusEl.textContent = `Sending OCPP GetDiagnostics to ${chargerId} (${startDate} → ${endDate})...`;
+      try {
+        const res = await fetch("/api/diagnostics/request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chargePointId: chargerId, startTime, stopTime }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          statusEl.textContent = `Requested! Charger is uploading logs (${startDate} → ${endDate}). Click "Refresh Uploaded Files" in ~15–30s.`;
+          setTimeout(loadArchives, 15000);
+        } else {
+          statusEl.textContent = `Error: ${data.error || "Request failed"}`;
+        }
+      } catch (err) {
+        statusEl.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Pull Hardware Logs (FTP)";
+      }
+    });
+
+    document.getElementById("refreshFilesBtn").addEventListener("click", loadArchives);
+
+    loadInitialLogs();
+    connectStream();
+    loadArchives();
+  </script>
+</body>
+</html>

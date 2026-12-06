@@ -11,6 +11,34 @@ import { getKarachiIso, getKarachiDateString, getClockStatus, syncTrueInternetTi
 export const apiRouter = express.Router();
 
 /**
+ * GET /api/chargers/:chargePointId/logs
+ * Returns live OCPP logs filtered for a specific charger
+ */
+apiRouter.get("/chargers/:chargePointId/logs", (req, res) => {
+  try {
+    const cleanId = String(req.params.chargePointId || "").trim().toLowerCase();
+    const q = String(req.query.q || "").trim().toLowerCase();
+    const allLogs = Array.isArray(ocppServer.logs) ? ocppServer.logs : [];
+    const filtered = allLogs.filter((entry) => {
+      const text = typeof entry === "string" ? entry : JSON.stringify(entry);
+      const lower = text.toLowerCase();
+      if (cleanId && !lower.includes(cleanId)) return false;
+      if (q && !lower.includes(q)) return false;
+      return true;
+    });
+    res.json({
+      success: true,
+      chargePointId: cleanId,
+      serverTime: getKarachiIso(),
+      count: filtered.length,
+      logs: filtered,
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
  * GET /api/system/local-db
  * Returns live RAM + disk snapshot of Local DB for the Firebase-Console-style viewer
  */
