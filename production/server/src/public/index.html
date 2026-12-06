@@ -643,7 +643,7 @@
                 <span id="power-limit-preview" class="hidden text-[11px] font-semibold text-[#0095F6]"></span>
               </div>
               <div class="flex items-center gap-1.5">
-                <input type="number" id="input-power-limit" oninput="updatePowerLimitPreview()" class="w-20 bg-white rounded-lg px-2.5 py-1.5 text-xs font-bold text-center focus:outline-none" placeholder="kW" />
+                <input type="number" id="input-power-limit" min="6" max="32" step="1" oninput="updatePowerLimitPreview()" onchange="clampPowerLimitInput()" class="w-20 bg-white rounded-lg px-2.5 py-1.5 text-xs font-bold text-center focus:outline-none" placeholder="kW" />
                 <button id="btn-power-limit" onclick="applyPowerLimitKw()" class="px-3 py-1.5 rounded-lg bg-[#0095F6] text-white text-xs font-semibold">
                   Set kW
                 </button>
@@ -1467,14 +1467,21 @@
         }
         if (limitLbl) limitLbl.textContent = 'Limit (A)';
         if (limitBtn) limitBtn.textContent = 'Set A';
+        limitInput.min = 6;
+        limitInput.max = 32;
+        limitInput.step = 1;
         limitInput.placeholder = '6-32 A';
         limitInput.value = 32;
       } else {
+        const dcMax = Math.max(5, Math.min(360, Number(c.powerRatingKw) || 240));
         if (phaseBadge) phaseBadge.classList.add('hidden');
         if (limitLbl) limitLbl.textContent = 'Limit (kW)';
         if (limitBtn) limitBtn.textContent = 'Set kW';
-        limitInput.placeholder = 'kW';
-        limitInput.value = c.powerRatingKw || 240;
+        limitInput.min = 5;
+        limitInput.max = dcMax;
+        limitInput.step = 1;
+        limitInput.placeholder = `5-${dcMax} kW`;
+        limitInput.value = dcMax;
       }
       updatePowerLimitPreview();
       document.getElementById('modal-action-status').classList.add('hidden');
@@ -1873,6 +1880,23 @@
       };
     }
 
+    function getPowerLimitBounds(c) {
+      if (isAcCharger(c)) return { min: 6, max: 32, unit: 'A' };
+      const dcMax = Math.max(5, Math.min(360, Number(c?.powerRatingKw) || 240));
+      return { min: 5, max: dcMax, unit: 'kW' };
+    }
+
+    function clampPowerLimitInput() {
+      const input = document.getElementById('input-power-limit');
+      if (!input || !selectedCharger) return;
+      const { min, max } = getPowerLimitBounds(selectedCharger);
+      let v = Math.round(Number(input.value));
+      if (!Number.isFinite(v) || v < min) v = min;
+      if (v > max) v = max;
+      input.value = v;
+      updatePowerLimitPreview();
+    }
+
     function updatePowerLimitPreview() {
       const el = document.getElementById('power-limit-preview');
       if (!el) return;
@@ -1881,11 +1905,12 @@
         return;
       }
       const amps = Number(document.getElementById('input-power-limit')?.value || 0);
-      if (!amps || amps <= 0) {
-        el.classList.add('hidden');
+      if (!Number.isFinite(amps) || amps < 6 || amps > 32) {
+        el.textContent = 'Allowed range: 6 – 32 A';
+        el.classList.remove('hidden');
         return;
       }
-      const { isSingle, kw } = getAcOutputKw(amps, selectedCharger);
+      const { isSingle, kw } = getAcOutputKw(Math.round(amps), selectedCharger);
       el.textContent = `Output: ≈ ${kw} kW (${isSingle ? '1-Phase' : '3-Phase'})`;
       el.classList.remove('hidden');
     }
@@ -1893,10 +1918,14 @@
     async function applyPowerLimitKw() {
       if (!selectedCharger || !selectedCharger.isOnline) return;
       const val = Number(document.getElementById('input-power-limit').value);
-      if (!val || val <= 0) return;
+      const isAc = isAcCharger(selectedCharger);
+      const { min, max, unit } = getPowerLimitBounds(selectedCharger);
+      if (!Number.isFinite(val) || val < min || val > max) {
+        showModalStatus(`Limit must be between ${min} ${unit} and ${max} ${unit}.`, true);
+        return;
+      }
       const rawConn = Number(document.getElementById('modal-gun-select').value ?? 1);
       const connectorId = rawConn > 0 ? rawConn : 1;
-      const isAc = isAcCharger(selectedCharger);
       showModalStatus('Applying limit...', 'loading');
 
       try {
