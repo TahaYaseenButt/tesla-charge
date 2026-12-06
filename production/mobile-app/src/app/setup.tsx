@@ -19,30 +19,30 @@ import { AmbientGlassBackdrop } from '@/components/ui/GlassSurface';
 export const AVAILABLE_MODELS = [
   {
     id: '21kW',
-    name: '21 kW AC',
+    name: 'EVX 21kW AC Charger',
     guns: 1,
     gunsLabel: '1 Gun · AC',
     image: require('@/assets/images/models/charger_21kw.png'),
   },
   {
     id: '30kW',
-    name: '30 kW',
+    name: 'EVX 30kW DC Fast Charger',
     guns: 1,
-    gunsLabel: '1 Gun',
+    gunsLabel: '1 Gun · DC',
     image: require('@/assets/images/models/charger_30kw.png'),
   },
   {
     id: '60kW',
-    name: '60 kW',
+    name: 'EVX 60kW DC Fast Charger',
     guns: 2,
-    gunsLabel: '2 Guns',
+    gunsLabel: '2 Guns · DC',
     image: require('@/assets/images/models/charger_60kw.png'),
   },
   {
     id: '240kW',
-    name: '240 kW',
+    name: 'EVX 240kW DC Fast Charger',
     guns: 2,
-    gunsLabel: '2 Guns',
+    gunsLabel: '2 Guns · DC',
     image: require('@/assets/images/models/charger_240kw.png'),
   },
 ];
