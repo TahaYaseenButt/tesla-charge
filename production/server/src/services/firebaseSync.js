@@ -506,8 +506,9 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
       console.log(`[MeterValues] Auto-bootstrapped live session #${resolvedTxId} for ${chargePointId} Gun ${targetConnId} (power=${livePowerKw}kW, meterStart=${baselineWh}Wh, tariff=${chargerTariff})`);
     }
 
-    // If NO active charging session is found, write idle telemetry to Local DB ONLY
+    // If NO active charging session is found, write idle telemetry to Local DB ONLY (clear stale SoC)
     if (!resolvedTxId) {
+      updates[livePath(chargePointId, "connectors", targetConnId, "telemetry")].soc = null;
       shadowApplyLiveUpdates(updates);
       return;
     }
@@ -1112,6 +1113,11 @@ export async function getChargerLiveState(chargePointId) {
     };
 
     // Normalize connectors (RTDB returns integer-keyed objects as arrays without connectorId)
+    const connectedSet = new Set(["Charging", "Preparing", "SuspendedEV", "SuspendedEVSE", "Finishing"]);
+    const maskIdleTel = (tel, status) => {
+      if (!tel || typeof tel !== "object") return tel;
+      return connectedSet.has(status) ? tel : { ...tel, soc: null };
+    };
     const rawConnectors = live.connectors || {};
     const normalizedConnectors = [];
     if (Array.isArray(rawConnectors)) {
@@ -1121,6 +1127,7 @@ export async function getChargerLiveState(chargePointId) {
         const enrichedTx = enrichActiveTx(conn.activeTx || activeTxMap[String(cid)] || null, conn.status, conn.telemetry);
         normalizedConnectors.push({
           ...conn,
+          telemetry: maskIdleTel(conn.telemetry, conn.status),
           connectorId: cid,
           id: cid,
           activeTx: enrichedTx,
@@ -1133,6 +1140,7 @@ export async function getChargerLiveState(chargePointId) {
         const enrichedTx = enrichActiveTx(conn.activeTx || activeTxMap[String(cid)] || null, conn.status, conn.telemetry);
         normalizedConnectors.push({
           ...conn,
+          telemetry: maskIdleTel(conn.telemetry, conn.status),
           connectorId: cid,
           id: cid,
           activeTx: enrichedTx,
