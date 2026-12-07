@@ -366,6 +366,62 @@
 
     loadUsers();
     setInterval(loadUsers, 15000);
+
+    // Charger Removal Requests Panel
+    const reqWrap = document.createElement("div");
+    reqWrap.style.cssText = "max-width:1200px;margin:24px auto;padding:0 16px;";
+    reqWrap.innerHTML = `
+      <div style="background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h2 style="margin:0;font-size:16px;font-weight:700;">Charger Removal Requests</h2>
+          <button id="refreshReqsBtn" style="padding:6px 12px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer;font-size:12px;font-weight:600;">Refresh</button>
+        </div>
+        <div id="removalReqsList" style="font-size:13px;color:#6b7280;">Loading...</div>
+      </div>
+    `;
+    document.body.appendChild(reqWrap);
+
+    async function loadRemovalRequests() {
+      const box = document.getElementById("removalReqsList");
+      try {
+        const res = await fetch("/api/admin/removal-requests");
+        const data = await res.json();
+        const list = data.requests || [];
+        if (!list.length) {
+          box.innerHTML = '<div style="padding:8px 0;">No charger removal requests.</div>';
+          return;
+        }
+        box.innerHTML = list.map((r) => `
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f3f4f6;">
+            <div>
+              <strong style="color:#111827;">${r.chargePointId}</strong>
+              <span style="margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:${r.status === "pending" ? "#fef3c7" : r.status === "approved" ? "#d1fae5" : "#f3f4f6"};color:${r.status === "pending" ? "#92400e" : r.status === "approved" ? "#065f46" : "#374151"};">${r.status}</span>
+              <div style="font-size:12px;color:#4b5563;margin-top:2px;">Email: <b>${r.email}</b>${r.reason ? ` · Reason: ${r.reason}` : ""}</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <a href="mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent("Charger Removal Request: " + r.chargePointId)}" style="padding:6px 10px;border-radius:8px;border:1px solid #d1d5db;text-decoration:none;color:#111827;font-size:12px;font-weight:600;">Email User</a>
+              ${r.status === "pending" ? `
+                <button onclick="approveRemoval('${r.id}')" style="padding:6px 10px;border-radius:8px;border:none;background:#dc2626;color:#fff;cursor:pointer;font-size:12px;font-weight:600;">Delete Charger</button>
+                <button onclick="rejectRemoval('${r.id}')" style="padding:6px 10px;border-radius:8px;border:1px solid #d1d5db;background:#fff;cursor:pointer;font-size:12px;font-weight:600;">Dismiss</button>
+              ` : ""}
+            </div>
+          </div>
+        `).join("");
+      } catch (e) {
+        box.textContent = "Failed to load requests.";
+      }
+    }
+    window.approveRemoval = async (id) => {
+      if (!confirm("Permanently delete this charger and its live data?")) return;
+      await fetch(`/api/admin/removal-requests/${encodeURIComponent(id)}/approve`, { method: "POST" });
+      loadRemovalRequests();
+    };
+    window.rejectRemoval = async (id) => {
+      await fetch(`/api/admin/removal-requests/${encodeURIComponent(id)}/reject`, { method: "POST" });
+      loadRemovalRequests();
+    };
+    document.getElementById("refreshReqsBtn").addEventListener("click", loadRemovalRequests);
+    loadRemovalRequests();
   </script>
 </body>
 </html>

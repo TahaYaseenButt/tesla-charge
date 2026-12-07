@@ -2783,6 +2783,95 @@ apiRouter.delete("/chargers/:chargePointId/schedule/:connectorId", (req, res) =>
   return res.json({ success: true, cancelled: true, connectorId: connId });
 });
 
+// ============================================================================
+// ACCOUNT DELETION & CHARGER REMOVAL REQUESTS
+// ============================================================================
+apiRouter.post("/account/delete", async (req, res) => {
+  try {
+    const { uid } = req.body || {};
+    if (!uid) return res.status(400).json({ success: false, error: "uid is required." });
+    try {
+      const { deleteDoc } = await import("firebase/firestore");
+      await deleteDoc(doc(db, "users", String(uid)));
+    } catch (_e) {}
+    return res.json({ success: true, deletedUid: String(uid) });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+apiRouter.post("/chargers/:chargePointId/removal-request", async (req, res) => {
+  try {
+    const cleanId = String(req.params.chargePointId || "").trim().toLowerCase();
+    const { email, reason = "", userId = null } = req.body || {};
+    if (!cleanId) return res.status(400).json({ success: false, error: "Invalid charger ID." });
+    if (!email || !String(email).includes("@")) {
+      return res.status(400).json({ success: false, error: "Valid contact email is required." });
+    }
+    const reqId = `${cleanId}_${Date.now()}`;
+    const payload = {
+      id: reqId,
+      chargePointId: cleanId,
+      email: String(email).trim(),
+      reason: String(reason || "").trim(),
+      userId: userId || null,
+      status: "pending",
+      createdAt: getKarachiIso(),
+    };
+    await setDoc(doc(db, "charger_removal_requests", reqId), payload);
+    return res.json({ success: true, request: payload });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+apiRouter.get("/admin/removal-requests", async (_req, res) => {
+  try {
+    const snap = await getDocs(collection(db, "charger_removal_requests"));
+    const requests = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    return res.json({ success: true, requests });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+apiRouter.post("/admin/removal-requests/:requestId/approve", async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const reqRef = doc(db, "charger_removal_requests", requestId);
+    const reqSnap = await getDoc(reqRef);
+    if (!reqSnap.exists()) {
+      return res.status(404).json({ success: false, error: "Request not found." });
+    }
+    const reqData = reqSnap.data();
+    const cleanId = String(reqData.chargePointId || "").trim().toLowerCase();
+    if (cleanId) {
+      const { deleteDoc } = await import("firebase/firestore");
+      const { remove } = await import("firebase/database");
+      await deleteDoc(doc(db, "chargers", cleanId)).catch(() => {});
+      await remove(ref(rtdb, `live/${cleanId}`)).catch(() => {});
+      shadowApplyLiveUpdates({ [`live/${cleanId}`]: null });
+    }
+    await setDoc(reqRef, { status: "approved", reviewedAt: getKarachiIso() }, { merge: true });
+    return res.json({ success: true, chargePointId: cleanId, email: reqData.email });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+apiRouter.post("/admin/removal-requests/:requestId/reject", async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const reqRef = doc(db, "charger_removal_requests", requestId);
+    await setDoc(reqRef, { status: "rejected", reviewedAt: getKarachiIso() }, { merge: true });
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 setInterval(async () => {
   try {
     const snap = getLocalDbSnapshot();

@@ -59,6 +59,11 @@ export default function SettingsScreen() {
   const [peakRateInput, setPeakRateInput] = useState<string>(String(currentTariff || 125));
   const [peakStartInput, setPeakStartInput] = useState<string>('18');
   const [peakEndInput, setPeakEndInput] = useState<string>('22');
+  const [removalModalVisible, setRemovalModalVisible] = useState(false);
+  const [removalEmail, setRemovalEmail] = useState<string>(user?.email || '');
+  const [removalReason, setRemovalReason] = useState<string>('');
+  const [removalSending, setRemovalSending] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [saving, setSaving] = useState<boolean>(false);
   const [saved, setSaved] = useState<boolean>(false);
 
@@ -305,6 +310,73 @@ export default function SettingsScreen() {
   const handleLogout = async () => {
     await logout();
     router.replace('/login');
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete Account',
+      'This will delete your user account only. Charger data, sessions, and settings will not be deleted.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Account',
+          style: 'destructive',
+          onPress: async () => {
+            setDeletingAccount(true);
+            try {
+              await apiRequest('/api/account/delete', {
+                method: 'POST',
+                body: JSON.stringify({ uid: user?.uid || null }),
+              });
+            } catch {}
+            setDeletingAccount(false);
+            await logout();
+            router.replace('/login');
+          },
+        },
+      ]
+    );
+  };
+
+  const handleSubmitRemovalRequest = async () => {
+    const cleanId = (chargerId || user?.stationId || user?.defaultChargerId || '').trim().toLowerCase();
+    if (!cleanId) {
+      Alert.alert('No Charger', 'Select a charger first.');
+      return;
+    }
+    const emailTrimmed = removalEmail.trim();
+    if (!emailTrimmed.includes('@')) {
+      Alert.alert('Invalid Email', 'Enter a valid email address so the administrator can contact you.');
+      return;
+    }
+    setRemovalSending(true);
+    try {
+      const res = await apiRequest<any>(
+        `/api/chargers/${encodeURIComponent(cleanId)}/removal-request`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            email: emailTrimmed,
+            reason: removalReason.trim(),
+            userId: user?.uid || null,
+          }),
+        }
+      );
+      setRemovalSending(false);
+      if (res?.success) {
+        setRemovalModalVisible(false);
+        setRemovalReason('');
+        Alert.alert(
+          'Request Sent',
+          `Your request to remove ${cleanId.toUpperCase()} has been sent to the administrator. You will be informed at ${emailTrimmed}.`
+        );
+      } else {
+        Alert.alert('Error', res?.error || 'Could not submit request.');
+      }
+    } catch (err: any) {
+      setRemovalSending(false);
+      Alert.alert('Error', err?.message || 'Could not submit request.');
+    }
   };
 
   const displayModel =
@@ -556,11 +628,82 @@ export default function SettingsScreen() {
                 {user?.email || ''}
               </Text>
             </View>
-            <TouchableOpacity style={styles.row} onPress={handleLogout} activeOpacity={0.6}>
+            <TouchableOpacity style={[styles.row, styles.rowDivider]} onPress={handleLogout} activeOpacity={0.6}>
               <Text style={styles.logoutText}>Log out</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.row, styles.rowDivider]}
+              onPress={() => {
+                setRemovalEmail(user?.email || '');
+                setRemovalModalVisible(true);
+              }}
+              activeOpacity={0.6}
+            >
+              <Text style={[styles.rowLabel, { color: UI.amber }]}>Request Charger Removal</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.row}
+              onPress={handleDeleteAccount}
+              disabled={deletingAccount}
+              activeOpacity={0.6}
+            >
+              <Text style={styles.logoutText}>
+                {deletingAccount ? 'Deleting Account...' : 'Delete Account'}
+              </Text>
             </TouchableOpacity>
           </View>
         </PullScrollView>
+
+        {/* Charger Removal Request Modal */}
+        <Modal
+          visible={removalModalVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setRemovalModalVisible(false)}
+        >
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+            <View style={{ width: '90%', maxWidth: 380, backgroundColor: '#FFFFFF', borderRadius: 18, padding: 20, gap: 12 }}>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: UI.text, textAlign: 'left' }}>Request Charger Removal</Text>
+              <Text style={{ fontSize: 13, color: UI.subtext }}>
+                Send a request to the administrator to permanently delete this charger and its data. They will contact you at your email below.
+              </Text>
+              <TextInput
+                style={[styles.tariffInput, { width: '100%', textAlign: 'left', paddingHorizontal: 12 }]}
+                value={removalEmail}
+                onChangeText={setRemovalEmail}
+                placeholder="Your email address"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholderTextColor={UI.muted}
+              />
+              <TextInput
+                style={[styles.tariffInput, { width: '100%', height: 72, textAlign: 'left', paddingHorizontal: 12, paddingTop: 10 }]}
+                value={removalReason}
+                onChangeText={setRemovalReason}
+                placeholder="Reason (optional)"
+                multiline
+                placeholderTextColor={UI.muted}
+              />
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
+                <TouchableOpacity
+                  onPress={() => setRemovalModalVisible(false)}
+                  style={{ paddingHorizontal: 14, paddingVertical: 10 }}
+                >
+                  <Text style={{ color: UI.subtext, fontWeight: '600' }}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleSubmitRemovalRequest}
+                  disabled={removalSending}
+                  style={[styles.savePill, { backgroundColor: UI.red }]}
+                >
+                  <Text style={styles.savePillText}>
+                    {removalSending ? 'Sending...' : 'Send Request'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
 
         {/* Minimalist NFC Bottom Sheet */}
         <Modal
