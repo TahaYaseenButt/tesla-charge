@@ -2803,16 +2803,13 @@ apiRouter.post("/account/delete", async (req, res) => {
 apiRouter.post("/chargers/:chargePointId/removal-request", async (req, res) => {
   try {
     const cleanId = String(req.params.chargePointId || "").trim().toLowerCase();
-    const { email, reason = "", userId = null } = req.body || {};
+    const { email = "", reason = "", userId = null } = req.body || {};
     if (!cleanId) return res.status(400).json({ success: false, error: "Invalid charger ID." });
-    if (!email || !String(email).includes("@")) {
-      return res.status(400).json({ success: false, error: "Valid contact email is required." });
-    }
     const reqId = `${cleanId}_${Date.now()}`;
     const payload = {
       id: reqId,
       chargePointId: cleanId,
-      email: String(email).trim(),
+      email: String(email || "").trim(),
       reason: String(reason || "").trim(),
       userId: userId || null,
       status: "pending",

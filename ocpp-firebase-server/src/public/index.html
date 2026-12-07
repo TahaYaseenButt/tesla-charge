@@ -147,6 +147,7 @@
     <!-- VIEW 1: LIVE FLEET & CONTROL                              -->
     <!-- ========================================================= -->
     <div id="view-live" class="flex flex-col gap-6">
+      <div id="removal-requests-banner" class="hidden flex-col gap-2"></div>
       <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="bg-[#F5F5F5] rounded-xl p-4">
           <div class="text-xs font-medium text-[#737373]">Online</div>
@@ -3647,6 +3648,46 @@
     }
 
     checkAdminSession();
+
+    async function loadRemovalRequestsBanner() {
+      const banner = document.getElementById('removal-requests-banner');
+      if (!banner) return;
+      try {
+        const res = await fetch('/api/admin/removal-requests');
+        const data = await res.json();
+        const pending = (data.requests || []).filter((r) => r.status === 'pending');
+        if (!pending.length) {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+          banner.innerHTML = '';
+          return;
+        }
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+        banner.innerHTML = pending.map((r) => `
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+            <div class="text-sm text-amber-900">
+              <strong>Removal Request:</strong> Charger <b>${r.chargePointId}</b> requested deletion
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="adminApproveRemoval('${r.id}')" class="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700">Approve (Delete)</button>
+              <button onclick="adminRejectRemoval('${r.id}')" class="px-3 py-1.5 rounded-lg bg-white border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50">Disapprove</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (_e) {}
+    }
+    window.adminApproveRemoval = async (id) => {
+      if (!confirm('Approve and permanently delete this charger?')) return;
+      await fetch(`/api/admin/removal-requests/${encodeURIComponent(id)}/approve`, { method: 'POST' });
+      loadRemovalRequestsBanner();
+    };
+    window.adminRejectRemoval = async (id) => {
+      await fetch(`/api/admin/removal-requests/${encodeURIComponent(id)}/reject`, { method: 'POST' });
+      loadRemovalRequestsBanner();
+    };
+    loadRemovalRequestsBanner();
+    setInterval(loadRemovalRequestsBanner, 15000);
   </script>
   <div id="global-toast" class="hidden"></div>
 </body>
