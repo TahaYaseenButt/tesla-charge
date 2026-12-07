@@ -629,7 +629,8 @@ export default function HistoryScreen() {
                 const hwDiffMs =
                   !isNaN(hwStartMs) && !isNaN(hwStopMs) && hwStopMs > hwStartMs ? hwStopMs - hwStartMs : 0;
 
-                const srvStartMs = tx.createdAt ? new Date(tx.createdAt).getTime() : NaN;
+                const startIso = tx.startTime || tx.createdAt;
+                const srvStartMs = startIso ? new Date(startIso).getTime() : NaN;
                 const srvStopRaw = isCompleted ? tx.lastTelemetryAt || tx.updatedAt : null;
                 const srvStopMs = srvStopRaw ? new Date(srvStopRaw).getTime() : NaN;
                 const srvDiffMs =
