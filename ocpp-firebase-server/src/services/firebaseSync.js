@@ -532,7 +532,34 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
       sessionEnergyWh = act.energyDeliveredWh || Math.round(sessionEnergyKwh * 1000);
     }
 
-    const liveCost = Number((sessionEnergyKwh * effectiveTariff).toFixed(2));
+    const isPeakHourNow = (cfg) => {
+      if (!cfg?.peakTariffEnabled) return false;
+      const startHr = Number(cfg.peakStartHour ?? 18);
+      const endHr = Number(cfg.peakEndHour ?? 22);
+      const pktHour = new Date(Date.now() + 5 * 3600 * 1000).getUTCHours();
+      if (startHr === endHr) return false;
+      return startHr < endHr
+        ? pktHour >= startHr && pktHour < endHr
+        : pktHour >= startHr || pktHour < endHr;
+    };
+
+    const chargerLiveCfg = getLocalDbSnapshot().live?.[String(chargePointId || "").toLowerCase()] || {};
+    const offPeakRate = Number(effectiveTariff || chargerLiveCfg.tariffRate || 125);
+    const peakRate =
+      chargerLiveCfg.peakTariffEnabled && Number(chargerLiveCfg.peakTariffRate) > 0
+        ? Number(chargerLiveCfg.peakTariffRate)
+        : offPeakRate;
+
+    const prevOffPeakKwh = Number(act.offPeakKwh || 0);
+    const prevPeakKwh = Number(act.peakKwh || 0);
+    const prevTrackedKwh = prevOffPeakKwh + prevPeakKwh;
+    const deltaKwh = Math.max(0, Number((sessionEnergyKwh - prevTrackedKwh).toFixed(4)));
+    const inPeak = isPeakHourNow(chargerLiveCfg);
+    const offPeakKwh = Number((inPeak ? prevOffPeakKwh : prevOffPeakKwh + deltaKwh).toFixed(3));
+    const peakKwh = Number((inPeak ? prevPeakKwh + deltaKwh : prevPeakKwh).toFixed(3));
+    const offPeakCost = Number((offPeakKwh * offPeakRate).toFixed(2));
+    const peakCost = Number((peakKwh * peakRate).toFixed(2));
+    const liveCost = Number((offPeakCost + peakCost).toFixed(2));
     const isActivelyPowering = (telemetry.powerKw || 0) > 0 || (telemetry.current || 0) > 0 || (telemetry.currentL1 || 0) > 0;
     const sessionStatus = (act.status === "Finishing" || act.status === "Completed")
       ? act.status
@@ -545,7 +572,14 @@ export async function saveMeterValues(chargePointId, connectorId, transactionId,
     updates[`${txBase}/energyDeliveredWh`] = sessionEnergyWh;
     updates[`${txBase}/energyDeliveredKwh`] = sessionEnergyKwh;
     updates[`${txBase}/cost`] = liveCost;
-    updates[`${txBase}/tariffRate`] = effectiveTariff;
+    updates[`${txBase}/tariffRate`] = offPeakRate;
+    updates[`${txBase}/offPeakKwh`] = offPeakKwh;
+    updates[`${txBase}/peakKwh`] = peakKwh;
+    updates[`${txBase}/offPeakRate`] = offPeakRate;
+    updates[`${txBase}/peakRate`] = peakRate;
+    updates[`${txBase}/offPeakCost`] = offPeakCost;
+    updates[`${txBase}/peakCost`] = peakCost;
+    updates[`${txBase}/isPeakActive`] = inPeak;
     updates[`${txBase}/lastTelemetryAt`] = nowIso();
     if (mStart > 0) updates[`${txBase}/meterStart`] = mStart;
     if (act.startTime) updates[`${txBase}/startTime`] = act.startTime;
@@ -874,7 +908,32 @@ export async function saveStopTransaction(transactionId, chargePointId, meterSto
 
     const energyDeliveredWh = Math.max(0, Number(meterStop) - Number(meterStart));
     const energyDeliveredKwh = Number((energyDeliveredWh / 1000).toFixed(2));
-    const totalCost = Number((energyDeliveredKwh * effectivePrice).toFixed(2));
+    const chargerLiveCfg = getLocalDbSnapshot().live?.[String(chargePointId || "").toLowerCase()] || {};
+    const offPeakRate = Number(base?.offPeakRate || effectivePrice || 125);
+    const peakRate =
+      base?.peakRate ||
+      (chargerLiveCfg.peakTariffEnabled && Number(chargerLiveCfg.peakTariffRate) > 0
+        ? Number(chargerLiveCfg.peakTariffRate)
+        : offPeakRate);
+    const prevOffPeakKwh = Number(base?.offPeakKwh || 0);
+    const prevPeakKwh = Number(base?.peakKwh || 0);
+    const prevTrackedKwh = prevOffPeakKwh + prevPeakKwh;
+    const remKwh = Math.max(0, Number((energyDeliveredKwh - prevTrackedKwh).toFixed(3)));
+    const pktHour = new Date(Date.now() + 5 * 3600 * 1000).getUTCHours();
+    const startHr = Number(chargerLiveCfg.peakStartHour ?? 18);
+    const endHr = Number(chargerLiveCfg.peakEndHour ?? 22);
+    const inPeakStop =
+      Boolean(chargerLiveCfg.peakTariffEnabled) &&
+      startHr !== endHr &&
+      (startHr < endHr ? pktHour >= startHr && pktHour < endHr : pktHour >= startHr || pktHour < endHr);
+    const offPeakKwh = Number((inPeakStop ? prevOffPeakKwh : prevOffPeakKwh + remKwh).toFixed(3));
+    const peakKwh = Number((inPeakStop ? prevPeakKwh + remKwh : prevPeakKwh).toFixed(3));
+    const offPeakCost = Number((offPeakKwh * offPeakRate).toFixed(2));
+    const peakCost = Number((peakKwh * peakRate).toFixed(2));
+    const totalCost =
+      prevTrackedKwh > 0 || chargerLiveCfg.peakTariffEnabled
+        ? Number((offPeakCost + peakCost).toFixed(2))
+        : Number((energyDeliveredKwh * effectivePrice).toFixed(2));
     let stopTime = nowIso();
     if (timestamp) {
       const tMs = new Date(timestamp).getTime();
@@ -951,6 +1010,12 @@ export async function saveStopTransaction(transactionId, chargePointId, meterSto
       energyDeliveredKwh,
       cost: totalCost,
       tariffRate: effectivePrice,
+      offPeakKwh,
+      peakKwh,
+      offPeakRate,
+      peakRate,
+      offPeakCost,
+      peakCost,
       socStart: typeof socStart === 'number' ? socStart : null,
       socStop: typeof socStop === 'number' ? socStop : null,
       socGained,

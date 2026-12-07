@@ -833,12 +833,34 @@ apiRouter.post("/chargers/:chargePointId/command", async (req, res) => {
  */
 apiRouter.post("/chargers/:chargePointId/tariff", async (req, res) => {
   const { chargePointId } = req.params;
-  const { tariffRate, userId, userEmail } = req.body;
+  const {
+    tariffRate,
+    peakTariffEnabled,
+    peakTariffRate,
+    peakStartHour,
+    peakEndHour,
+    userId,
+    userEmail,
+  } = req.body;
   if (!tariffRate || Number(tariffRate) <= 0) {
     return res.status(400).json({ success: false, error: "Valid tariffRate required" });
   }
 
   const cleanId = chargePointId.trim().toLowerCase();
+  const baseRate = Number(tariffRate);
+  const peakEnabled = Boolean(peakTariffEnabled);
+  const peakRate =
+    peakTariffRate !== undefined && peakTariffRate !== null && Number(peakTariffRate) > 0
+      ? Number(peakTariffRate)
+      : baseRate;
+  const startHr =
+    peakStartHour !== undefined && peakStartHour !== null
+      ? Math.max(0, Math.min(23, Math.floor(Number(peakStartHour))))
+      : 18;
+  const endHr =
+    peakEndHour !== undefined && peakEndHour !== null
+      ? Math.max(0, Math.min(23, Math.floor(Number(peakEndHour))))
+      : 22;
 
   try {
     const chargerSnap = await getDoc(doc(db, "chargers", cleanId));
@@ -850,23 +872,32 @@ apiRouter.post("/chargers/:chargePointId/tariff", async (req, res) => {
       }
     }
 
-    await setDoc(
-      doc(db, "chargers", cleanId),
-      {
-        tariffRate: Number(tariffRate),
-        tariffUpdatedAt: getKarachiIso(),
-      },
-      { merge: true }
-    );
+    const tariffFields = {
+      tariffRate: baseRate,
+      peakTariffEnabled: peakEnabled,
+      peakTariffRate: peakRate,
+      peakStartHour: startHr,
+      peakEndHour: endHr,
+      tariffUpdatedAt: getKarachiIso(),
+    };
+
+    await setDoc(doc(db, "chargers", cleanId), tariffFields, { merge: true });
+    shadowApplyLiveUpdates({
+      [`live/${cleanId}/tariffRate`]: baseRate,
+      [`live/${cleanId}/peakTariffEnabled`]: peakEnabled,
+      [`live/${cleanId}/peakTariffRate`]: peakRate,
+      [`live/${cleanId}/peakStartHour`]: startHr,
+      [`live/${cleanId}/peakEndHour`]: endHr,
+      [`live/${cleanId}/tariffUpdatedAt`]: tariffFields.tariffUpdatedAt,
+    });
     try {
-      await update(ref(rtdb, `live/${cleanId}`), {
-        tariffRate: Number(tariffRate),
-        tariffUpdatedAt: getKarachiIso(),
-      });
+      await update(ref(rtdb, `live/${cleanId}`), tariffFields);
     } catch (_e) {}
 
-    console.log(`[Tariff Updated] Station [${cleanId}] tariff set to ${tariffRate} PKR/kWh`);
-    return res.json({ success: true, tariffRate: Number(tariffRate), chargePointId: cleanId });
+    console.log(
+      `[Tariff Updated] Station [${cleanId}] base=${baseRate} PKR/kWh, peak=${peakEnabled ? `${peakRate} (${startHr}:00-${endHr}:00)` : "off"}`
+    );
+    return res.json({ success: true, chargePointId: cleanId, ...tariffFields });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

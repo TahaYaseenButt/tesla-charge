@@ -799,6 +799,22 @@ export default function HistoryScreen() {
                                 {stoppedByDisplay}
                               </Text>
                             </View>
+                            {(Number(tx.peakKwh || 0) > 0 || Number(tx.offPeakKwh || 0) > 0) && (
+                              <>
+                                <View style={styles.detailRow}>
+                                  <Text style={styles.detailKey}>Off-Peak</Text>
+                                  <Text style={styles.detailVal}>
+                                    {Number(tx.offPeakKwh || 0).toFixed(2)} kWh @ PKR {Number(tx.offPeakRate || rate)}
+                                  </Text>
+                                </View>
+                                <View style={styles.detailRow}>
+                                  <Text style={styles.detailKey}>Peak</Text>
+                                  <Text style={styles.detailVal}>
+                                    {Number(tx.peakKwh || 0).toFixed(2)} kWh @ PKR {Number(tx.peakRate || rate)}
+                                  </Text>
+                                </View>
+                              </>
+                            )}
                           </View>
                         )}
                       </View>

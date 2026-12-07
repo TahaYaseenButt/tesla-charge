@@ -55,6 +55,10 @@ export default function SettingsScreen() {
   const CHARGER_ID = (chargerId || '').trim().toLowerCase();
   const { isOnline, lastHeartbeat } = useChargerLive(CHARGER_ID);
   const [rateInput, setRateInput] = useState<string>(String(currentTariff || 125));
+  const [peakEnabled, setPeakEnabled] = useState<boolean>(false);
+  const [peakRateInput, setPeakRateInput] = useState<string>(String(currentTariff || 125));
+  const [peakStartInput, setPeakStartInput] = useState<string>('18');
+  const [peakEndInput, setPeakEndInput] = useState<string>('22');
   const [saving, setSaving] = useState<boolean>(false);
   const [saved, setSaved] = useState<boolean>(false);
 
@@ -63,6 +67,25 @@ export default function SettingsScreen() {
       setRateInput(String(currentTariff));
     }
   }, [currentTariff]);
+
+  useEffect(() => {
+    const cleanId = (chargerId || user?.stationId || user?.defaultChargerId || '').trim().toLowerCase();
+    if (!cleanId) return;
+    let active = true;
+    apiRequest<any>(`/api/chargers/${encodeURIComponent(cleanId)}/live`)
+      .then((res) => {
+        if (!active || !res?.charger) return;
+        const c = res.charger;
+        setPeakEnabled(Boolean(c.peakTariffEnabled));
+        setPeakRateInput(String(c.peakTariffRate || c.tariffRate || currentTariff || 125));
+        setPeakStartInput(String(c.peakStartHour ?? 18));
+        setPeakEndInput(String(c.peakEndHour ?? 22));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [chargerId, user?.stationId, user?.defaultChargerId]);
 
   const [rfidCards, setRfidCards] = useState<RfidCardItem[]>([]);
   const [loadingCards, setLoadingCards] = useState<boolean>(true);
@@ -254,6 +277,26 @@ export default function SettingsScreen() {
     setSaving(true);
     setSaved(false);
     await saveTariffRate(num, 'PKR');
+    const cleanId = (chargerId || user?.stationId || user?.defaultChargerId || '').trim().toLowerCase();
+    if (cleanId) {
+      const pRate = Number(peakRateInput) > 0 ? Number(peakRateInput) : num;
+      const pStart = Math.max(0, Math.min(23, Math.floor(Number(peakStartInput) || 18)));
+      const pEnd = Math.max(0, Math.min(23, Math.floor(Number(peakEndInput) || 22)));
+      try {
+        await apiRequest(`/api/chargers/${encodeURIComponent(cleanId)}/tariff`, {
+          method: 'POST',
+          body: JSON.stringify({
+            tariffRate: num,
+            peakTariffEnabled: peakEnabled,
+            peakTariffRate: pRate,
+            peakStartHour: pStart,
+            peakEndHour: pEnd,
+            userId: user?.uid || null,
+            userEmail: user?.email || null,
+          }),
+        });
+      } catch {}
+    }
     setSaving(false);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
@@ -331,6 +374,73 @@ export default function SettingsScreen() {
                 </TouchableOpacity>
               </View>
             </View>
+
+            <View style={[styles.tariffRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(15,23,42,0.08)', paddingTop: 12, marginTop: 4 }]}>
+              <Text style={styles.rowLabel}>Peak Hour Rate</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setPeakEnabled(!peakEnabled);
+                  if (saved) setSaved(false);
+                }}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: peakEnabled ? UI.amber : 'rgba(15,23,42,0.08)',
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: peakEnabled ? '#FFFFFF' : UI.subtext }}>
+                  {peakEnabled ? 'Enabled' : 'Disabled'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {peakEnabled && (
+              <View style={{ gap: 10, paddingTop: 6 }}>
+                <View style={styles.tariffRow}>
+                  <Text style={[styles.rowLabel, { fontSize: 13, color: UI.subtext }]}>Peak Price (PKR/kWh)</Text>
+                  <TextInput
+                    style={styles.tariffInput}
+                    keyboardType="decimal-pad"
+                    value={peakRateInput}
+                    onChangeText={(t) => {
+                      setPeakRateInput(t);
+                      if (saved) setSaved(false);
+                    }}
+                    placeholder={rateInput || '125'}
+                    placeholderTextColor={UI.muted}
+                  />
+                </View>
+                <View style={styles.tariffRow}>
+                  <Text style={[styles.rowLabel, { fontSize: 13, color: UI.subtext }]}>Peak Hours (0–23)</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <TextInput
+                      style={[styles.tariffInput, { width: 52, textAlign: 'center' }]}
+                      keyboardType="numeric"
+                      maxLength={2}
+                      value={peakStartInput}
+                      onChangeText={(t) => {
+                        setPeakStartInput(t);
+                        if (saved) setSaved(false);
+                      }}
+                      placeholder="18"
+                    />
+                    <Text style={{ fontSize: 13, color: UI.subtext, fontWeight: '600' }}>to</Text>
+                    <TextInput
+                      style={[styles.tariffInput, { width: 52, textAlign: 'center' }]}
+                      keyboardType="numeric"
+                      maxLength={2}
+                      value={peakEndInput}
+                      onChangeText={(t) => {
+                        setPeakEndInput(t);
+                        if (saved) setSaved(false);
+                      }}
+                      placeholder="22"
+                    />
+                  </View>
+                </View>
+              </View>
+            )}
           </View>
 
           {/* Station Group */}
