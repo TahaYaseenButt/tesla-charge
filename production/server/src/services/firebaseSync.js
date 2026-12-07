@@ -1225,6 +1225,7 @@ export async function getChargerLiveState(chargePointId) {
       activeTransactions: activeTxMap,
       lastCompletedTx: latestCompleted,
       powerLimits: live.powerLimits || {},
+      schedules: live.schedules || {},
     };
   } catch (err) {
     console.error(`[Hybrid Error] getChargerLiveState:`, err.message);

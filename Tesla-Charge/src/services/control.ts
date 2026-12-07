@@ -319,3 +319,51 @@ export async function setDcPowerLimit(
 
   return { success: true, limitKw };
 }
+
+export async function scheduleChargingSession(
+  chargerId: string,
+  connectorId: number,
+  params: {
+    startAtIso: string;
+    stopAtIso?: string | null;
+    limitMode: LimitMode;
+    limitValue: number | null;
+    userId?: string | null;
+    userEmail?: string | null;
+  }
+) {
+  const cleanId = chargerId.trim().toLowerCase();
+  try {
+    const res = await apiRequest<any>(`/api/chargers/${encodeURIComponent(cleanId)}/schedule`, {
+      method: 'POST',
+      body: JSON.stringify({
+        connectorId,
+        startAtIso: params.startAtIso,
+        stopAtIso: params.stopAtIso || null,
+        limitMode: params.limitMode,
+        limitValue: params.limitValue,
+        idTag: 'MOBILE_APP',
+        userId: params.userId || null,
+        userEmail: params.userEmail || null,
+      }),
+    });
+    if (res?.success) return { success: true, schedule: res.schedule };
+    return { success: false, error: res?.error || 'Failed to schedule charging.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to schedule charging.' };
+  }
+}
+
+export async function cancelScheduledCharging(chargerId: string, connectorId: number) {
+  const cleanId = chargerId.trim().toLowerCase();
+  try {
+    const res = await apiRequest<any>(
+      `/api/chargers/${encodeURIComponent(cleanId)}/schedule/${connectorId}`,
+      { method: 'DELETE' }
+    );
+    if (res?.success) return { success: true };
+    return { success: false, error: res?.error || 'Failed to cancel schedule.' };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to cancel schedule.' };
+  }
+}

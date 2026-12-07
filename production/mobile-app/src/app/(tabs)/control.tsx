@@ -19,6 +19,8 @@ import {
   setAcPowerLimit,
   setDcPowerLimit,
   updateActiveSessionLimit,
+  scheduleChargingSession,
+  cancelScheduledCharging,
   LimitMode,
   ChargingLimit,
 } from '@/services/control';
@@ -124,7 +126,32 @@ export default function ControlScreen() {
   const [actionLoading, setActionLoading] = useState<boolean>(false);
   const [limitSaving, setLimitSaving] = useState<boolean>(false);
   const [unlockLoading, setUnlockLoading] = useState<boolean>(false);
+  const [isScheduleMode, setIsScheduleMode] = useState(false);
+  const [schedStartHour, setSchedStartHour] = useState('20');
+  const [schedStartMin, setSchedStartMin] = useState('00');
+  const [useStopClock, setUseStopClock] = useState(false);
+  const [schedStopHour, setSchedStopHour] = useState('02');
+  const [schedStopMin, setSchedStopMin] = useState('00');
+  const [schedSaving, setSchedSaving] = useState(false);
+  const [pendingSchedules, setPendingSchedules] = useState<Record<string, any>>({});
   const syncedActiveTxRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!CHARGER_ID) return;
+    let active = true;
+    const loadSched = async () => {
+      try {
+        const res = await apiRequest<any>(`/api/chargers/${encodeURIComponent(CHARGER_ID)}/schedule`);
+        if (active && res?.success) setPendingSchedules(res.schedules || {});
+      } catch {}
+    };
+    loadSched();
+    const t = setInterval(loadSched, 10000);
+    return () => {
+      active = false;
+      clearInterval(t);
+    };
+  }, [CHARGER_ID]);
   const [powerLoading, setPowerLoading] = useState<boolean>(false);
   const [selectedAcAmps, setSelectedAcAmps] = useState<number>(32);
   const [isCustomAcAmps, setIsCustomAcAmps] = useState<boolean>(false);
@@ -164,6 +191,94 @@ export default function ControlScreen() {
       setIsCustom(false);
     }
   }, [isCharging, activeGunId, currentConnector.activeTx]);
+
+  const resolveScheduleWindow = () => {
+    const now = new Date();
+    const sH = Math.max(0, Math.min(23, parseInt(schedStartHour || '0', 10) || 0));
+    const sM = Math.max(0, Math.min(59, parseInt(schedStartMin || '0', 10) || 0));
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), sH, sM, 0, 0);
+    if (start.getTime() <= now.getTime()) {
+      start.setDate(start.getDate() + 1);
+    }
+
+    let stop: Date | null = null;
+    if (useStopClock) {
+      const eH = Math.max(0, Math.min(23, parseInt(schedStopHour || '0', 10) || 0));
+      const eM = Math.max(0, Math.min(59, parseInt(schedStopMin || '0', 10) || 0));
+      stop = new Date(start.getFullYear(), start.getMonth(), start.getDate(), eH, eM, 0, 0);
+      if (stop.getTime() <= start.getTime()) {
+        stop.setDate(stop.getDate() + 1);
+      }
+    }
+    return { start, stop };
+  };
+
+  const formatSchedDateTime = (d: Date) =>
+    d.toLocaleString([], {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+
+  const handleScheduleCharging = async () => {
+    if (!CHARGER_ID) {
+      Alert.alert('No Charger', 'Select a charger first.');
+      return;
+    }
+    const { start, stop } = resolveScheduleWindow();
+    const finalVal =
+      useStopClock || limitMode === 'full'
+        ? null
+        : isCustom
+        ? Number(customInput)
+        : targetValue;
+
+    if (!useStopClock && limitMode !== 'full' && (!finalVal || finalVal <= 0)) {
+      Alert.alert('Invalid Limit', 'Enter a valid stop condition value.');
+      return;
+    }
+
+    setSchedSaving(true);
+    const res = await scheduleChargingSession(CHARGER_ID, activeGunId, {
+      startAtIso: start.toISOString(),
+      stopAtIso: stop ? stop.toISOString() : null,
+      limitMode: useStopClock ? 'time' : limitMode,
+      limitValue: finalVal,
+      userId: user?.uid || null,
+      userEmail: user?.email || null,
+    });
+    setSchedSaving(false);
+
+    if (res.success) {
+      if (res.schedule) {
+        setPendingSchedules((prev) => ({ ...prev, [String(activeGunId)]: res.schedule }));
+      }
+      Alert.alert(
+        'Charging Scheduled',
+        `Starts: ${formatSchedDateTime(start)}${stop ? `\nStops: ${formatSchedDateTime(stop)}` : ''}`
+      );
+      setIsScheduleMode(false);
+    } else {
+      Alert.alert('Schedule Failed', res.error || 'Could not schedule charging.');
+    }
+  };
+
+  const handleCancelSchedule = async () => {
+    if (!CHARGER_ID) return;
+    setSchedSaving(true);
+    const res = await cancelScheduledCharging(CHARGER_ID, activeGunId);
+    setSchedSaving(false);
+    if (res.success) {
+      setPendingSchedules((prev) => {
+        const next = { ...prev };
+        delete next[String(activeGunId)];
+        return next;
+      });
+    } else {
+      Alert.alert('Cancel Failed', res.error || 'Could not cancel schedule.');
+    }
+  };
 
   const handleApplyActiveLimit = async () => {
     const finalVal = isCustom ? Number(customInput) : targetValue;
@@ -827,16 +942,142 @@ export default function ControlScreen() {
 
             {!isCharging ? (
               <>
+                {pendingSchedules?.[String(activeGunId)]?.status === 'pending' && (
+                  <View style={styles.schedBanner}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.schedBannerTitle}>
+                        Scheduled · Gun {activeGunId === 2 ? 'B' : 'A'}
+                      </Text>
+                      <Text style={styles.schedBannerSub}>
+                        Starts:{' '}
+                        {formatSchedDateTime(
+                          new Date(pendingSchedules[String(activeGunId)].startAtIso)
+                        )}
+                      </Text>
+                      {pendingSchedules[String(activeGunId)].stopAtIso && (
+                        <Text style={styles.schedBannerSub}>
+                          Stops:{' '}
+                          {formatSchedDateTime(
+                            new Date(pendingSchedules[String(activeGunId)].stopAtIso)
+                          )}
+                        </Text>
+                      )}
+                    </View>
+                    <TouchableOpacity
+                      style={styles.schedCancelBtn}
+                      onPress={handleCancelSchedule}
+                      disabled={schedSaving}
+                    >
+                      <Text style={styles.schedCancelText}>Cancel</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                <View style={styles.segmentedBar}>
+                  <TouchableOpacity
+                    style={[styles.segmentBtn, !isScheduleMode && styles.segmentBtnActive]}
+                    onPress={() => setIsScheduleMode(false)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.segmentText, !isScheduleMode && styles.segmentTextActive]}>
+                      Start Now
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.segmentBtn, isScheduleMode && styles.segmentBtnActive]}
+                    onPress={() => setIsScheduleMode(true)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.segmentText, isScheduleMode && styles.segmentTextActive]}>
+                      Schedule
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {isScheduleMode && (() => {
+                  const { start, stop } = resolveScheduleWindow();
+                  return (
+                    <View style={styles.schedBox}>
+                      <View style={styles.schedRow}>
+                        <Text style={styles.schedLabel}>Start Time (24h)</Text>
+                        <View style={styles.timeInputGroup}>
+                          <TextInput
+                            style={styles.timeInput}
+                            keyboardType="numeric"
+                            maxLength={2}
+                            value={schedStartHour}
+                            onChangeText={setSchedStartHour}
+                            placeholder="20"
+                          />
+                          <Text style={styles.timeColon}>:</Text>
+                          <TextInput
+                            style={styles.timeInput}
+                            keyboardType="numeric"
+                            maxLength={2}
+                            value={schedStartMin}
+                            onChangeText={setSchedStartMin}
+                            placeholder="00"
+                          />
+                        </View>
+                      </View>
+
+                      <View style={styles.schedRow}>
+                        <TouchableOpacity
+                          style={styles.stopClockToggle}
+                          onPress={() => setUseStopClock(!useStopClock)}
+                          activeOpacity={0.7}
+                        >
+                          <View
+                            style={[
+                              styles.checkbox,
+                              useStopClock && styles.checkboxChecked,
+                            ]}
+                          />
+                          <Text style={styles.schedLabel}>Stop at Clock Time</Text>
+                        </TouchableOpacity>
+                        {useStopClock && (
+                          <View style={styles.timeInputGroup}>
+                            <TextInput
+                              style={styles.timeInput}
+                              keyboardType="numeric"
+                              maxLength={2}
+                              value={schedStopHour}
+                              onChangeText={setSchedStopHour}
+                              placeholder="02"
+                            />
+                            <Text style={styles.timeColon}>:</Text>
+                            <TextInput
+                              style={styles.timeInput}
+                              keyboardType="numeric"
+                              maxLength={2}
+                              value={schedStopMin}
+                              onChangeText={setSchedStopMin}
+                              placeholder="00"
+                            />
+                          </View>
+                        )}
+                      </View>
+
+                      <Text style={styles.schedPreview}>
+                        Starts {formatSchedDateTime(start)}
+                        {stop ? `  →  Stops ${formatSchedDateTime(stop)}` : ''}
+                      </Text>
+                    </View>
+                  );
+                })()}
+
                 <TouchableOpacity
-                  style={[styles.primaryBtn, actionLoading && { opacity: 0.7 }]}
-                  onPress={handleStartCharging}
-                  disabled={actionLoading || unlockLoading}
+                  style={[styles.primaryBtn, (actionLoading || schedSaving) && { opacity: 0.7 }]}
+                  onPress={isScheduleMode ? handleScheduleCharging : handleStartCharging}
+                  disabled={actionLoading || unlockLoading || schedSaving}
                   activeOpacity={0.8}
                 >
-                  {actionLoading ? (
+                  {actionLoading || schedSaving ? (
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
-                    <Text style={styles.primaryBtnText}>Start</Text>
+                    <Text style={styles.primaryBtnText}>
+                      {isScheduleMode ? 'Schedule Charging' : 'Start'}
+                    </Text>
                   )}
                 </TouchableOpacity>
 
@@ -1221,5 +1462,96 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '600',
+  },
+  schedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+    gap: 10,
+  },
+  schedBannerTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: UI.green,
+  },
+  schedBannerSub: {
+    fontSize: 12,
+    color: UI.text,
+    fontWeight: '500',
+  },
+  schedCancelBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+  },
+  schedCancelText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: UI.red,
+  },
+  schedBox: {
+    backgroundColor: 'rgba(15, 23, 42, 0.035)',
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
+    marginBottom: 10,
+  },
+  schedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  schedLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: UI.text,
+  },
+  timeInputGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  timeInput: {
+    width: 44,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: 'rgba(15, 23, 42, 0.12)',
+    textAlign: 'center',
+    fontSize: 15,
+    fontWeight: '700',
+    color: UI.text,
+  },
+  timeColon: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: UI.subtext,
+  },
+  stopClockToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  checkbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: UI.subtext,
+    backgroundColor: '#FFFFFF',
+  },
+  checkboxChecked: {
+    backgroundColor: UI.blue,
+    borderColor: UI.blue,
+  },
+  schedPreview: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: UI.blue,
   },
 });

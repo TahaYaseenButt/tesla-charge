@@ -2680,6 +2680,165 @@ apiRouter.post("/chargers/:chargePointId/firmware", async (req, res) => {
   }
 });
 
+// ============================================================================
+// SCHEDULED CHARGING (Server-side Start & Stop Scheduler)
+// ============================================================================
+apiRouter.post("/chargers/:chargePointId/schedule", async (req, res) => {
+  try {
+    const cleanId = String(req.params.chargePointId || "").trim().toLowerCase();
+    const {
+      connectorId = 1,
+      startAtIso,
+      stopAtIso = null,
+      limitMode = "full",
+      limitValue = null,
+      idTag = "MOBILE_APP",
+      userId = null,
+      userEmail = null,
+    } = req.body || {};
+
+    if (!cleanId) return res.status(400).json({ success: false, error: "Invalid charger ID." });
+    const connId = Number(connectorId) || 1;
+    const startMs = new Date(startAtIso).getTime();
+    if (!startAtIso || Number.isNaN(startMs)) {
+      return res.status(400).json({ success: false, error: "Valid startAtIso is required." });
+    }
+
+    let stopMs = null;
+    if (stopAtIso) {
+      stopMs = new Date(stopAtIso).getTime();
+      if (Number.isNaN(stopMs) || stopMs <= startMs) {
+        return res.status(400).json({ success: false, error: "stopAtIso must be after startAtIso." });
+      }
+    }
+
+    const schedule = {
+      chargePointId: cleanId,
+      connectorId: connId,
+      startAtIso: new Date(startMs).toISOString(),
+      stopAtIso: stopMs ? new Date(stopMs).toISOString() : null,
+      limitMode: String(limitMode || "full"),
+      limitValue: limitValue !== null && limitValue !== undefined ? Number(limitValue) : null,
+      idTag: String(idTag || "MOBILE_APP"),
+      userId: userId || null,
+      userEmail: userEmail || null,
+      status: "pending",
+      createdAt: getKarachiIso(),
+    };
+
+    shadowApplyLiveUpdates({
+      [`live/${cleanId}/schedules/${connId}`]: schedule,
+    });
+
+    return res.json({ success: true, schedule });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+apiRouter.get("/chargers/:chargePointId/schedule", (req, res) => {
+  const cleanId = String(req.params.chargePointId || "").trim().toLowerCase();
+  const snap = getLocalDbSnapshot();
+  const schedules = snap?.live?.[cleanId]?.schedules || {};
+  return res.json({ success: true, schedules });
+});
+
+apiRouter.delete("/chargers/:chargePointId/schedule/:connectorId", (req, res) => {
+  const cleanId = String(req.params.chargePointId || "").trim().toLowerCase();
+  const connId = Number(req.params.connectorId) || 1;
+  shadowApplyLiveUpdates({
+    [`live/${cleanId}/schedules/${connId}`]: null,
+  });
+  return res.json({ success: true, cancelled: true, connectorId: connId });
+});
+
+setInterval(async () => {
+  try {
+    const snap = getLocalDbSnapshot();
+    const liveAll = snap?.live || {};
+    const nowMs = Date.now();
+
+    for (const [chargerId, chargerLive] of Object.entries(liveAll)) {
+      if (!chargerLive) continue;
+
+      // 1. Check pending start schedules
+      const schedules = chargerLive.schedules || {};
+      for (const [connKey, sched] of Object.entries(schedules)) {
+        if (!sched || sched.status !== "pending") continue;
+        const startMs = new Date(sched.startAtIso).getTime();
+        if (Number.isNaN(startMs) || nowMs < startMs) continue;
+
+        const connId = Number(sched.connectorId || connKey) || 1;
+        shadowApplyLiveUpdates({
+          [`live/${chargerId}/schedules/${connId}/status`]: "triggered",
+          [`live/${chargerId}/schedules/${connId}/triggeredAt`]: getKarachiIso(),
+        });
+
+        try {
+          const val = Number(sched.limitValue) || 0;
+          const mode = sched.limitMode || "full";
+          const targetMinutes = sched.stopAtIso
+            ? Math.max(1, Math.round((new Date(sched.stopAtIso).getTime() - nowMs) / 60000))
+            : mode === "time" && val > 0
+            ? val
+            : null;
+          const targetKwh = mode === "energy" && val > 0 ? val : null;
+          const targetPrice = mode === "price" && val > 0 ? val : null;
+          const targetSoc = mode === "soc" && val > 0 ? val : null;
+
+          const startPayload = {
+            connectorId: connId,
+            idTag: sched.idTag || "MOBILE_APP",
+          };
+          const ocppRes = await ocppServer.sendCommand(chargerId, "RemoteStartTransaction", startPayload);
+          console.log(`[Scheduler] RemoteStartTransaction -> ${chargerId} Gun ${connId}:`, ocppRes);
+
+          // Store limits & attribution on activeTx / pendingStartLimit
+          shadowApplyLiveUpdates({
+            [`live/${chargerId}/schedules/${connId}`]: null,
+            [`live/${chargerId}/activeTx/${connId}/limitMode`]: sched.stopAtIso ? "time" : mode,
+            [`live/${chargerId}/activeTx/${connId}/limitValue`]: targetMinutes || (val > 0 ? val : null),
+            [`live/${chargerId}/activeTx/${connId}/targetMinutes`]: targetMinutes,
+            [`live/${chargerId}/activeTx/${connId}/targetKwh`]: targetKwh,
+            [`live/${chargerId}/activeTx/${connId}/targetPrice`]: targetPrice,
+            [`live/${chargerId}/activeTx/${connId}/targetSoc`]: targetSoc,
+            [`live/${chargerId}/activeTx/${connId}/stopAtIso`]: sched.stopAtIso || null,
+            [`live/${chargerId}/activeTx/${connId}/userId`]: sched.userId || null,
+            [`live/${chargerId}/activeTx/${connId}/userEmail`]: sched.userEmail || null,
+            [`live/${chargerId}/activeTx/${connId}/startedBySource`]: "App",
+          });
+        } catch (err) {
+          console.error(`[Scheduler] Failed to start ${chargerId} Gun ${connId}:`, err.message);
+          shadowApplyLiveUpdates({
+            [`live/${chargerId}/schedules/${connId}/status`]: "failed",
+            [`live/${chargerId}/schedules/${connId}/error`]: err.message,
+          });
+        }
+      }
+
+      // 2. Check activeTx with explicit stopAtIso
+      const activeTxMap = chargerLive.activeTx || {};
+      for (const [connKey, tx] of Object.entries(activeTxMap)) {
+        if (!tx || !tx.stopAtIso || tx.status !== "Charging") continue;
+        const stopMs = new Date(tx.stopAtIso).getTime();
+        if (!Number.isNaN(stopMs) && nowMs >= stopMs && tx.transactionId) {
+          try {
+            console.log(`[Scheduler] stopAtIso reached for ${chargerId} Gun ${connKey} (tx=${tx.transactionId})`);
+            await ocppServer.sendCommand(chargerId, "RemoteStopTransaction", {
+              transactionId: Number(tx.transactionId),
+            });
+          } catch (err) {
+            console.error(`[Scheduler] Failed to stop ${chargerId} Gun ${connKey}:`, err.message);
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[Scheduler Error]:", err.message);
+  }
+}, 10000);
+
+
 
 
 
