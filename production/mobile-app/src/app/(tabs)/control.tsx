@@ -393,8 +393,8 @@ export default function ControlScreen() {
 
   const handleApplyCustomDcPower = async () => {
     const val = Number(customDcKwInput);
-    if (!Number.isFinite(val) || val < 5 || val > defaultDcKw) {
-      Alert.alert('Invalid Power', `Enter a value between 5 and ${defaultDcKw} kW.`);
+    if (!Number.isFinite(val) || val < 1 || val > defaultDcKw) {
+      Alert.alert('Invalid Power', `Enter a value between 1 and ${defaultDcKw} kW.`);
       return;
     }
     await handleSelectDcPower(Math.round(val), true);
