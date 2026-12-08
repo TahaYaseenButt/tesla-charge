@@ -338,45 +338,47 @@ export default function SettingsScreen() {
     );
   };
 
-  const handleSubmitRemovalRequest = async () => {
+  const handleRequestChargerRemoval = () => {
     const cleanId = (chargerId || user?.stationId || user?.defaultChargerId || '').trim().toLowerCase();
     if (!cleanId) {
       Alert.alert('No Charger', 'Select a charger first.');
       return;
     }
-    const emailTrimmed = removalEmail.trim();
-    if (!emailTrimmed.includes('@')) {
-      Alert.alert('Invalid Email', 'Enter a valid email address so the administrator can contact you.');
-      return;
-    }
-    setRemovalSending(true);
-    try {
-      const res = await apiRequest<any>(
-        `/api/chargers/${encodeURIComponent(cleanId)}/removal-request`,
+    Alert.alert(
+      'Request Charger Removal',
+      `Send a request to the administrator to delete ${cleanId.toUpperCase()}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
         {
-          method: 'POST',
-          body: JSON.stringify({
-            email: emailTrimmed,
-            reason: removalReason.trim(),
-            userId: user?.uid || null,
-          }),
-        }
-      );
-      setRemovalSending(false);
-      if (res?.success) {
-        setRemovalModalVisible(false);
-        setRemovalReason('');
-        Alert.alert(
-          'Request Sent',
-          `Your request to remove ${cleanId.toUpperCase()} has been sent to the administrator. You will be informed at ${emailTrimmed}.`
-        );
-      } else {
-        Alert.alert('Error', res?.error || 'Could not submit request.');
-      }
-    } catch (err: any) {
-      setRemovalSending(false);
-      Alert.alert('Error', err?.message || 'Could not submit request.');
-    }
+          text: 'Send Request',
+          style: 'destructive',
+          onPress: async () => {
+            setRemovalSending(true);
+            try {
+              const res = await apiRequest<any>(
+                `/api/chargers/${encodeURIComponent(cleanId)}/removal-request`,
+                {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    email: user?.email || '',
+                    userId: user?.uid || null,
+                  }),
+                }
+              );
+              setRemovalSending(false);
+              if (res?.success) {
+                Alert.alert('Request Sent', `Removal request for ${cleanId.toUpperCase()} has been sent for admin approval.`);
+              } else {
+                Alert.alert('Error', res?.error || 'Could not submit request.');
+              }
+            } catch (err: any) {
+              setRemovalSending(false);
+              Alert.alert('Error', err?.message || 'Could not submit request.');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const displayModel =
@@ -633,13 +635,13 @@ export default function SettingsScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.row, styles.rowDivider]}
-              onPress={() => {
-                setRemovalEmail(user?.email || '');
-                setRemovalModalVisible(true);
-              }}
+              onPress={handleRequestChargerRemoval}
+              disabled={removalSending}
               activeOpacity={0.6}
             >
-              <Text style={[styles.rowLabel, { color: UI.amber }]}>Request Charger Removal</Text>
+              <Text style={[styles.rowLabel, { color: UI.amber }]}>
+                {removalSending ? 'Sending Request...' : 'Request Charger Removal'}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.row}
@@ -653,57 +655,6 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           </View>
         </PullScrollView>
-
-        {/* Charger Removal Request Modal */}
-        <Modal
-          visible={removalModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setRemovalModalVisible(false)}
-        >
-          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
-            <View style={{ width: '90%', maxWidth: 380, backgroundColor: '#FFFFFF', borderRadius: 18, padding: 20, gap: 12 }}>
-              <Text style={{ fontSize: 17, fontWeight: '700', color: UI.text, textAlign: 'left' }}>Request Charger Removal</Text>
-              <Text style={{ fontSize: 13, color: UI.subtext }}>
-                Send a request to the administrator to permanently delete this charger and its data. They will contact you at your email below.
-              </Text>
-              <TextInput
-                style={[styles.tariffInput, { width: '100%', textAlign: 'left', paddingHorizontal: 12 }]}
-                value={removalEmail}
-                onChangeText={setRemovalEmail}
-                placeholder="Your email address"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                placeholderTextColor={UI.muted}
-              />
-              <TextInput
-                style={[styles.tariffInput, { width: '100%', height: 72, textAlign: 'left', paddingHorizontal: 12, paddingTop: 10 }]}
-                value={removalReason}
-                onChangeText={setRemovalReason}
-                placeholder="Reason (optional)"
-                multiline
-                placeholderTextColor={UI.muted}
-              />
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
-                <TouchableOpacity
-                  onPress={() => setRemovalModalVisible(false)}
-                  style={{ paddingHorizontal: 14, paddingVertical: 10 }}
-                >
-                  <Text style={{ color: UI.subtext, fontWeight: '600' }}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleSubmitRemovalRequest}
-                  disabled={removalSending}
-                  style={[styles.savePill, { backgroundColor: UI.red }]}
-                >
-                  <Text style={styles.savePillText}>
-                    {removalSending ? 'Sending...' : 'Send Request'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
 
         {/* Minimalist NFC Bottom Sheet */}
         <Modal

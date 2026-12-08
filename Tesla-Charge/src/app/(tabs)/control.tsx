@@ -227,14 +227,15 @@ export default function ControlScreen() {
       return;
     }
     const { start, stop } = resolveScheduleWindow();
+    const effectiveMode: LimitMode = is21kW && limitMode === 'soc' ? 'full' : limitMode;
     const finalVal =
-      useStopClock || limitMode === 'full'
+      useStopClock || effectiveMode === 'full'
         ? null
         : isCustom
         ? Number(customInput)
         : targetValue;
 
-    if (!useStopClock && limitMode !== 'full' && (!finalVal || finalVal <= 0)) {
+    if (!useStopClock && effectiveMode !== 'full' && (!finalVal || finalVal <= 0)) {
       Alert.alert('Invalid Limit', 'Enter a valid stop condition value.');
       return;
     }
@@ -243,7 +244,7 @@ export default function ControlScreen() {
     const res = await scheduleChargingSession(CHARGER_ID, activeGunId, {
       startAtIso: start.toISOString(),
       stopAtIso: stop ? stop.toISOString() : null,
-      limitMode: useStopClock ? 'time' : limitMode,
+      limitMode: useStopClock ? 'time' : effectiveMode,
       limitValue: finalVal,
       userId: user?.uid || null,
       userEmail: user?.email || null,

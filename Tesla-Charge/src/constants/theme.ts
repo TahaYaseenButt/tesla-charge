@@ -39,22 +39,22 @@ const iosPillShadow: ViewStyle =
     : {};
 
 export const UI = {
-  bg: '#EEF3FA',
-  surface: 'rgba(255, 255, 255, 0.68)',
-  surfaceStrong: 'rgba(255, 255, 255, 0.86)',
-  surfacePressed: 'rgba(255, 255, 255, 0.94)',
-  glassBorder: 'rgba(255, 255, 255, 0.92)',
-  glassOutline: 'rgba(15, 23, 42, 0.07)',
-  border: 'rgba(15, 23, 42, 0.07)',
+  bg: '#E8F0FC',
+  surface: 'rgba(255, 255, 255, 0.58)',
+  surfaceStrong: 'rgba(255, 255, 255, 0.80)',
+  surfacePressed: 'rgba(255, 255, 255, 0.92)',
+  glassBorder: 'rgba(255, 255, 255, 0.95)',
+  glassOutline: 'rgba(15, 23, 42, 0.06)',
+  border: 'rgba(15, 23, 42, 0.06)',
   text: '#0F172A',
-  subtext: '#64748B',
+  subtext: '#5B6B82',
   muted: '#94A3B8',
   blue: '#007AFF',
   green: '#34C759',
   amber: '#FF9500',
   red: '#FF3B30',
   hairline: StyleSheet.hairlineWidth,
-  radius: 22,
+  radius: 24,
   pill: 999,
 } as const;
 
@@ -76,17 +76,17 @@ export const GLASS_PILL: ViewStyle = {
 
 export const GLASS_SEGMENT_BAR: ViewStyle = {
   flexDirection: 'row',
-  backgroundColor: 'rgba(15, 23, 42, 0.055)',
-  borderRadius: 13,
+  backgroundColor: 'rgba(15, 23, 42, 0.045)',
+  borderRadius: 16,
   padding: 3,
-  borderWidth: StyleSheet.hairlineWidth,
-  borderColor: 'rgba(255, 255, 255, 0.75)',
+  borderWidth: 1,
+  borderColor: 'rgba(255, 255, 255, 0.82)',
 };
 
 export const GLASS_SEGMENT_ACTIVE: ViewStyle = {
-  backgroundColor: 'rgba(255, 255, 255, 0.96)',
+  backgroundColor: 'rgba(255, 255, 255, 0.94)',
   borderWidth: StyleSheet.hairlineWidth,
-  borderColor: 'rgba(15, 23, 42, 0.06)',
+  borderColor: 'rgba(255, 255, 255, 0.98)',
   ...iosPillShadow,
 };
 

@@ -79,15 +79,15 @@ const styles = StyleSheet.create({
   },
   fallbackBase: {
     overflow: 'hidden',
-    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    backgroundColor: 'rgba(255, 255, 255, 0.58)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.94)',
+    borderColor: 'rgba(255, 255, 255, 0.95)',
     ...(Platform.OS === 'ios'
       ? {
           shadowColor: '#0F172A',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: 0.07,
-          shadowRadius: 22,
+          shadowOffset: { width: 0, height: 12 },
+          shadowOpacity: 0.08,
+          shadowRadius: 24,
         }
       : {}),
   },

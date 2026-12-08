@@ -5,6 +5,8 @@ import {
   StyleSheet,
   Platform,
   TouchableOpacity,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
@@ -25,6 +27,7 @@ import { SwipeableTabScreen } from '@/components/SwipeableTabScreen';
 import { AnimatedMetricValue } from '@/components/motion/MotionGraphics';
 import { UI, GLASS_CARD, GLASS_PILL, BottomTabInset, useHeaderTopPadding, useBottomDockInset } from '@/constants/theme';
 import { GlassSurface } from '@/components/ui/GlassSurface';
+import { LiquidSocBar } from '@/components/ChargingMotion';
 
 const STATE_IMAGES = {
   idle: require('@/assets/images/states/state_idle.png'),
@@ -105,6 +108,8 @@ export default function HomeScreen() {
   const prevActiveTxIdRef = useRef<string | null>(null);
   const isFirstSyncDoneRef = useRef<boolean>(false);
   const lastNotifiedProgressRef = useRef<{ [txId: string]: number }>({});
+  const { width: winW, height: winH } = useWindowDimensions();
+  const isLandscape = winW > winH;
   const mountTimeRef = useRef(Date.now());
   const initialResolvedRef = useRef(false);
 
@@ -669,17 +674,7 @@ export default function HomeScreen() {
       </View>
 
       {hasSoc && (
-        <View style={styles.trackBar}>
-          <View
-            style={[
-              styles.trackFill,
-              {
-                width: `${Math.min(100, Math.max(0, soc || 0))}%`,
-                backgroundColor: UI.green,
-              },
-            ]}
-          />
-        </View>
+        <LiquidSocBar soc={soc || 0} isCharging={theme.label === 'Charging'} height={5} />
       )}
 
       <View style={styles.metricsStrip}>
@@ -721,8 +716,11 @@ export default function HomeScreen() {
       }}
     >
       <View style={styles.container}>
-        {/* Main Content (no top bar — status & station integrated into floating glass pill) */}
-        <View style={[styles.body, { paddingTop: headerTop, paddingBottom: bottomDockInset }]}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={[styles.body, { flexGrow: 1, paddingTop: headerTop, paddingBottom: bottomDockInset }]}
+          showsVerticalScrollIndicator={false}
+        >
           {/* Unified Hero Stage: Inline Glass Pill + Charger Image + Gun Pills */}
           <View style={styles.heroChargerContainer}>
             <GlassSurface intensity="clear" style={styles.heroSpecsRow}>
@@ -760,7 +758,11 @@ export default function HomeScreen() {
 
             <Image
               source={safeHeroImage}
-              style={[styles.heroChargerImage, !isOnline && { opacity: 0.65 }]}
+              style={[
+                styles.heroChargerImage,
+                isLandscape && { maxHeight: Math.min(220, winH * 0.4) },
+                !isOnline && { opacity: 0.65 },
+              ]}
               contentFit="contain"
               allowDownscaling={false}
               transition={120}
@@ -974,7 +976,7 @@ export default function HomeScreen() {
               </GlassSurface>
             )}
           </View>
-        </View>
+        </ScrollView>
       </View>
     </SwipeableTabScreen>
   );
