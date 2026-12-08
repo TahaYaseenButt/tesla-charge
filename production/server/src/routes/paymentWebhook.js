@@ -590,8 +590,8 @@ apiRouter.post("/commands/dispatch", async (req, res) => {
 
       if (isWattsMode) {
         const watts = rawWatts !== undefined ? Number(rawWatts) : Math.round(Number(rawKw) * 1000);
-        if (!Number.isFinite(watts) || watts < 5000 || watts > 360000) {
-          return res.status(400).json({ success: false, error: "DC power limit must be between 5 kW and 360 kW." });
+        if (!Number.isFinite(watts) || watts < 1000 || watts > 360000) {
+          return res.status(400).json({ success: false, error: "DC power limit must be between 1 kW and 360 kW." });
         }
         rateUnit = "W";
         scheduleLimit = Math.round(watts);
