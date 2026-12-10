@@ -906,6 +906,13 @@ export async function saveStopTransaction(transactionId, chargePointId, meterSto
       }
     }
 
+    if (meterStart === 0 && Number(meterStop) > 500000) {
+      const trackedWh = Number(live?.tx?.energyDeliveredWh || base?.energyDeliveredWh || 0);
+      meterStart = trackedWh > 0 && trackedWh < Number(meterStop)
+        ? Number(meterStop) - trackedWh
+        : Number(meterStop);
+      console.warn(`[StopTransaction Guard] Missing meterStart for ${chargePointId} tx=${transactionId}; clamped meterStart=${meterStart} (meterStop=${meterStop})`);
+    }
     const energyDeliveredWh = Math.max(0, Number(meterStop) - Number(meterStart));
     const energyDeliveredKwh = Number((energyDeliveredWh / 1000).toFixed(2));
     const chargerLiveCfg = getLocalDbSnapshot().live?.[String(chargePointId || "").toLowerCase()] || {};
